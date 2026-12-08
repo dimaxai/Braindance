@@ -19,3 +19,6 @@ Procedural MVP; instrument separation, AI-generated artwork, custom SVG keyframe
 Upload a track to decode and analyze it locally. FFT spectral flux estimates onsets; autocorrelation estimates tempo; two-sided spectral novelty proposes section boundaries. Edit marker times, assign procedural scenes, seek, add/delete markers and export timeline JSON. Automatic playback follows the edited timeline. Estimates are heuristic, not instrument recognition or a verified beat grid. No server upload.
 
 New modules: `src/analyzer.js` (offline analysis), `src/timeline.js` (timeline UI and deterministic scene state).
+
+## v0.3 — Image-to-Lines
+Import PNG/JPEG/WebP or browser-decodable SVG. Raster thresholding and Zhang-Suen thinning extract centerline paths; image aspect ratio is preserved. Choose inverted polarity for black-on-white drawings. Imported artwork is assigned to the current timeline section and appears in scene selectors. Morphing matches nearby strokes instead of fixed-index padding. Limits: 640px raster resolution, up to 700 longest paths, temporary in-memory artwork, no AI API or native SVG parsing. Mobile performance not yet verified.
