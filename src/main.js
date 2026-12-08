@@ -7,12 +7,15 @@ import {AudioEngine} from './audio.js';
 import {sceneNames,sceneGenerators} from './scenes.js';
 import {Renderer} from './renderer.js';
 import {Director} from './director.js';
+import {eye,camera,transform} from './semantic.js';
+sceneNames.push('Глаз / смысловая анимация');sceneGenerators.push(eye);
 const $=s=>document.querySelector(s);
 const audio=new Audio();
 const engine=new AudioEngine(audio);
 const director=new Director(sceneNames.length);
 const renderer=new Renderer($('#stage'));
 let url,previous=performance.now(),map=null,loadId=0;
+const cameraControl=document.createElement('label');cameraControl.innerHTML='Камера <input id="camera" type="range" min="0" max="1" step=".05" value=".65">';document.querySelector('main section').append(cameraControl);
 const timeline=document.createElement('section');timeline.style.display='block';document.querySelector('main').append(timeline);
 sceneNames.forEach((name,i)=>$('#scene').add(new Option(name,i)));
 const library=document.createElement('section');
@@ -70,7 +73,7 @@ function animate(now){
   if(map&&director.auto)Object.assign(director,stateAt(map.markers,t));else director.update(f,t,dt);
   const a=sceneGenerators[director.current](t,f);
   const b=director.current===director.next?a:sceneGenerators[director.next](t,f);
-  renderer.draw(a===b?a:morphPaths(a,b,director.mix),f,t,+$('#ink').value);
+  renderer.draw(transform(a===b?a:morphPaths(a,b,director.mix),camera(t,f,+$('#camera').value)),f,t,+$('#ink').value);
   $('#scene').value=director.next;
   requestAnimationFrame(animate);
 }
