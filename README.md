@@ -22,3 +22,6 @@ New modules: `src/analyzer.js` (offline analysis), `src/timeline.js` (timeline U
 
 ## v0.3 — Image-to-Lines
 Import PNG/JPEG/WebP or browser-decodable SVG. Raster thresholding and Zhang-Suen thinning extract centerline paths; image aspect ratio is preserved. Choose inverted polarity for black-on-white drawings. Imported artwork is assigned to the current timeline section and appears in scene selectors. Morphing matches nearby strokes instead of fixed-index padding. Limits: 640px raster resolution, up to 700 longest paths, temporary in-memory artwork, no AI API or native SVG parsing. Mobile performance not yet verified.
+
+## v0.4 — Storyboard
+After audio analysis, create an editable narrative draft with one prompt per section. Copy prompts to an external image generator and import the results directly into each marker, or supply your own HTTPS generation proxy. Proxy contract: POST JSON `{prompt,time}`; return raw image bytes with an `image/*` Content-Type and appropriate CORS headers. Keep provider credentials on the proxy, never in the browser or repository. Batch generation is sequential and may incur provider costs. Prompt planning is rule-based, not an LLM; no hosted proxy or provider credentials are included. Imported images remain in memory. Browser integration is not yet tested.
