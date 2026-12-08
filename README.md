@@ -29,3 +29,7 @@ After audio analysis, create an editable narrative draft with one prompt per sec
 
 ### Cinematic worlds
 Nine procedural vector environments plus the semantic eye. Automatic shot planning pairs the eye with a sustained perspective tunnel, both at detected drops and at periodic phrase boundaries. Tunnel travel is integrated from the audio feature envelope and deterministic on seek. Musical lanes are spectral estimates rather than separated stems. The demo MP3 is stored in the repository root.
+
+
+### Aperture — AI-directed vector sequence
+Open `aperture.html` (also linked from the main demo). A standalone 19-second scene with four generated artwork keyframes traced to vector shapes, region-based eyelid/gaze animation and depth-layered optic flow. It uses the 2:31–2:50 excerpt of Shatter the Silence and precomputed spectral feature envelopes. No raster images are used by the renderer. The transition uses vector masks and compositing, not a fully general semantic morph model. Tested in headless Chromium; mobile performance is unverified.
