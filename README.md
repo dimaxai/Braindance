@@ -33,3 +33,7 @@ Nine procedural vector environments plus the semantic eye. Automatic shot planni
 
 ### Aperture — AI-directed vector sequence
 Open `aperture.html` (also linked from the main demo). A standalone 19-second scene with four generated artwork keyframes traced to vector shapes, region-based eyelid/gaze animation and depth-layered optic flow. It uses the 2:31–2:50 excerpt of Shatter the Silence and precomputed spectral feature envelopes. No raster images are used by the renderer. The transition uses vector masks and compositing, not a fully general semantic morph model. Tested in headless Chromium; mobile performance is unverified.
+
+
+### Groove 003 — musical line choreography
+`groove.html` is a 24-second test using the original uploaded MP3 (151–175 s). Offline spectral onset estimates provide four event lanes; they are not isolated instrument stems. Seven shots use the original vector artwork and only Aperture's fourth keyframe for the tunnel. All eight original illustrations are included in `groove-art/` for reuse. Scene-specific region transforms, attack/release envelopes, and short music-aligned spatial transitions replace uniform oscillation. The shot timings are curated for this excerpt, not a universal automatic music video generator. Geometry/feature math was tested, mobile visual performance has not been verified.
