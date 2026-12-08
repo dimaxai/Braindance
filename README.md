@@ -25,3 +25,7 @@ Import PNG/JPEG/WebP or browser-decodable SVG. Raster thresholding and Zhang-Sue
 
 ## v0.4 — Storyboard
 After audio analysis, create an editable narrative draft with one prompt per section. Copy prompts to an external image generator and import the results directly into each marker, or supply your own HTTPS generation proxy. Proxy contract: POST JSON `{prompt,time}`; return raw image bytes with an `image/*` Content-Type and appropriate CORS headers. Keep provider credentials on the proxy, never in the browser or repository. Batch generation is sequential and may incur provider costs. Prompt planning is rule-based, not an LLM; no hosted proxy or provider credentials are included. Imported images remain in memory. Browser integration is not yet tested.
+
+
+### Cinematic worlds
+Nine procedural vector environments plus the semantic eye. Automatic shot planning pairs the eye with a sustained perspective tunnel, both at detected drops and at periodic phrase boundaries. Tunnel travel is integrated from the audio feature envelope and deterministic on seek. Musical lanes are spectral estimates rather than separated stems. The demo MP3 is stored in the repository root.

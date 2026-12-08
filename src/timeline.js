@@ -2,7 +2,7 @@
 export function stateAt(markers,time){
  let i=0;while(i+1<markers.length&&markers[i+1].time<=time)i++;
  const m=markers[i],previous=markers[Math.max(0,i-1)];
- return {current:previous.scene,next:m.scene,mix:i===0?1:Math.min(1,Math.max(0,(time-m.time)/.85))};
+ return {current:previous.scene,next:m.scene,mix:i===0?1:Math.min(1,Math.max(0,(time-m.time)/.72))};
 }
 export function mountTimeline(root,map,audio,names){
  const render=()=>{
