@@ -1,8 +1,9 @@
+import {vectorize} from './vectorizer.js';
+import {morphPaths} from './morph.js';
 import {analyze} from './analyzer.js';
 import {stateAt,mountTimeline} from './timeline.js';
 import {AudioEngine} from './audio.js';
 import {sceneNames,sceneGenerators} from './scenes.js';
-import {normalize,interpolate} from './morph.js';
 import {Renderer} from './renderer.js';
 import {Director} from './director.js';
 const $=s=>document.querySelector(s);
@@ -13,6 +14,24 @@ const renderer=new Renderer($('#stage'));
 let url,previous=performance.now(),map=null,loadId=0;
 const timeline=document.createElement('section');timeline.style.display='block';document.querySelector('main').append(timeline);
 sceneNames.forEach((name,i)=>$('#scene').add(new Option(name,i)));
+const library=document.createElement('section');
+library.innerHTML='<label>Импорт рисунка <input type="file" id="art" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple></label><label><input type="checkbox" id="invert"> Чёрные линии на белом</label><label>Порог <input id="threshold" type="range" min="30" max="230" value="128"></label><p id="artStatus">Белые линии на чёрном фоне. Импортированные сцены доступны в раскадровке.</p>';
+document.querySelector('main').insertBefore(library,timeline);
+$('#art').onchange=async()=>{
+ const input=$('#art'),files=Array.from(input.files);input.disabled=true;
+ try{
+  for(const file of files){
+   $('#artStatus').textContent='Векторизация: '+file.name;
+   const lines=await vectorize(file,{threshold:+$('#threshold').value,invert:$('#invert').checked});
+   const index=sceneNames.length;
+   sceneNames.push(file.name);sceneGenerators.push(()=>lines);director.count=sceneNames.length;
+   $('#scene').add(new Option(file.name,index));
+   if(map){const marker=map.markers.filter(m=>m.time<=audio.currentTime).at(-1);if(marker)marker.scene=index;mountTimeline(timeline,map,audio,sceneNames);}
+   else{director.auto=false;$('#auto').checked=false;director.current=index;director.next=index;director.mix=1;}
+   $('#artStatus').textContent=file.name+' · '+lines.length+' контуров';
+  }
+ }catch(e){$('#artStatus').textContent=e.message;}finally{input.disabled=false;input.value='';}
+};
 $('#file').onchange=async()=>{
   const file=$('#file').files[0];if(!file)return;
   audio.pause();if(url)URL.revokeObjectURL(url);
@@ -36,9 +55,9 @@ function animate(now){
   const dt=Math.min(.05,(now-previous)/1000);previous=now;
   const f=engine.update(+$('#sens').value),t=audio.currentTime;
   if(map&&director.auto)Object.assign(director,stateAt(map.markers,t));else director.update(f,t,dt);
-  const a=normalize(sceneGenerators[director.current](t,f));
-  const b=director.current===director.next?a:normalize(sceneGenerators[director.next](t,f));
-  renderer.draw(interpolate(a,b,director.mix),f,t,+$('#ink').value);
+  const a=sceneGenerators[director.current](t,f);
+  const b=director.current===director.next?a:sceneGenerators[director.next](t,f);
+  renderer.draw(a===b?a:morphPaths(a,b,director.mix),f,t,+$('#ink').value);
   $('#scene').value=director.next;
   requestAnimationFrame(animate);
 }
