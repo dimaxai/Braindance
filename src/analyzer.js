@@ -1,3 +1,4 @@
+import {detectDrops} from './drops.js';
 /** Offline analysis: FFT band energy, spectral flux, tempo and section novelty. */
 function fft(real,imag){
  const n=real.length;
@@ -28,6 +29,7 @@ export async function analyze(buffer,progress=()=>{}){
  const sorted=novelty.map(x=>x.score).sort((a,b)=>a-b),threshold=Math.max(.35,(sorted[Math.floor(sorted.length*.85)]||0));
  const markers=[{time:0,label:'Начало',scene:0}];
  for(const p of [...novelty].sort((a,b)=>b.score-a.score)){if(p.score<threshold||p.time<5||buffer.duration-p.time<3||markers.some(m=>Math.abs(m.time-p.time)<7))continue;const near=beats.reduce((best,t)=>Math.abs(t-p.time)<Math.abs(best-p.time)?t:best,p.time+1);markers.push({time:Math.abs(near-p.time)<.35?near:p.time,label:p.delta>.4?'Рост энергии':p.delta<-.4?'Затишье':'Смена тембра'});}
+ for(const d of detectDrops(frames,dt,beats)){if(d.time<4||d.time>buffer.duration-2)continue;for(let i=markers.length-1;i>0;i--)if(Math.abs(markers[i].time-d.time)<4)markers.splice(i,1);markers.push({time:d.time,label:'Дроп',score:d.score});}
  markers.sort((a,b)=>a.time-b.time);markers.forEach((m,i)=>m.scene=i%5);progress(1);
  return {duration:buffer.duration,bpm,beats,markers,wave};
 }
