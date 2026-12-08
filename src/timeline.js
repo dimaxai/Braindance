@@ -2,7 +2,7 @@
 export function stateAt(markers,time){
  let i=0;while(i+1<markers.length&&markers[i+1].time<=time)i++;
  const m=markers[i],previous=markers[Math.max(0,i-1)];
- return {current:previous.scene,next:m.scene,mix:i===0?1:Math.min(1,Math.max(0,(time-m.time)/1.8))};
+ return {current:previous.scene,next:m.scene,mix:i===0?1:Math.min(1,Math.max(0,(time-m.time)/.85))};
 }
 export function mountTimeline(root,map,audio,names){
  const render=()=>{
@@ -27,6 +27,6 @@ export function mountTimeline(root,map,audio,names){
  root.append(row);
  }
  const add=document.createElement('button');add.textContent='+ Ключевой кадр здесь';add.onclick=()=>{if(audio.currentTime<.01)return;map.markers.push({time:audio.currentTime,label:'Вручную',scene:0});map.markers.sort((a,b)=>a.time-b.time);render();};root.append(add);
- const save=document.createElement('button');save.textContent='Экспорт JSON';save.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({duration:map.duration,bpm:map.bpm,beats:map.beats,markers:map.markers},null,2)],{type:'application/json'}));a.download='braindance-timeline.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};root.append(save);
+ const save=document.createElement('button');save.textContent='Экспорт JSON';save.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({duration:map.duration,bpm:map.bpm,beats:map.beats,markers:map.markers,events:map.events},null,2)],{type:'application/json'}));a.download='braindance-timeline.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};root.append(save);
  };render();
 }

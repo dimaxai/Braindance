@@ -34,10 +34,10 @@ function forest(time){
   }
   return l;
 }
-function architecture(){
+function architecture(t,f){
   const l=[];
   for(let i=0;i<12;i++){
-    const x=.04+i*.035,y=.08+i*.035;
+    const x=.04+i*.035+.018*Math.sin(t*2+i*.6)*(1+(f.melody||0)),y=.08+i*.035+.02*Math.cos(t*1.6+i*.4);
     l.push(path([x,y],[x,1-y],[1-x,1-y],[1-x,y],[x,y]));
     l.push(path([x,y],[.5,.5],[1-x,y]));
   }
@@ -53,10 +53,24 @@ function creature(time){
   return l;
 }
 function vortex(time,f){
-  return Array.from({length:36},(_,i)=>Array.from({length:80},(_,j)=>{
-    const a=j/79*Math.PI*2+time*.12+i*.07;
-    const r=.025+i*.011+.012*Math.sin(a*3+i*.3)*(1+f.bass);
-    return [.5+Math.cos(a)*r,.5+Math.sin(a)*r*.86];
-  }));
+ const lines=[],kick=f.kick||0,hit=f.drop||0,mel=f.melody||0,hat=f.hat||0;
+ for(let i=0;i<42;i++)for(let k=0;k<8;k++){
+ const gap=.012+.48*hit+.12*(f.snare||0);
+ const part=Array.from({length:18},(_,j)=>{
+ const a=(k+(j/17)*(1-gap))*Math.PI/4+time*.33+i*.055;
+ const r=(.022+i*.010)*(1-.55*kick)+hit*(.07+.19*(i%3))+.026*Math.sin(a*4+i*.3+time*(1+mel*3));
+ return [.5+Math.cos(a)*r*(1+.2*mel),.5+Math.sin(a)*r*(.8+.2*hat)];
+ });lines.push(part);
+ }return lines;
+}
+function tunnel(t,f){
+ const l=[],pulse=f.kick||0,drop=f.drop||0,speed=1.1;
+ for(let k=0;k<24;k++){
+ const z=.12+((k/24-t*speed)%1+1)%1;
+ const r=.075/z,angle=t*.4+z*2+drop*.8;
+ l.push(Array.from({length:65},(_,j)=>{const a=j/64*Math.PI*2+angle;const rr=r*(1+.16*Math.cos(a*6+t*3)+.3*pulse);return [.5+rr*Math.cos(a),.5+rr*Math.sin(a)]}));
+ }
+ return l;
 }
 export const sceneGenerators=[city,forest,architecture,creature,vortex];
+export {tunnel};
