@@ -7,6 +7,7 @@ import {AudioEngine} from './audio.js';
 import {sceneNames,sceneGenerators} from './scenes.js';
 import {Renderer} from './renderer.js';
 import {Director} from './director.js';
+import {portalAt} from './portal.js';
 import {choreograph} from './music-director.js';
 import {eye,camera,transform} from './semantic.js';
 sceneNames.push('Глаз / смысловая анимация');sceneGenerators.push(eye);
@@ -74,7 +75,11 @@ function animate(now){
   if(map&&director.auto)Object.assign(director,stateAt(map.markers,t));else director.update(f,t,dt);
   const a=sceneGenerators[director.current](t,f);
   const b=director.current===director.next?a:sceneGenerators[director.next](t,f);
-  renderer.draw(transform(a===b?a:morphPaths(a,b,director.mix),choreograph(director.auto?map:null,t,camera(t,f,+$('#camera').value),+$('#camera').value)),f,t,+$('#ink').value);
+  const normal=a===b||director.mix>=1?b:morphPaths(a,b,director.mix);
+  const p=map&&director.auto&&+$('#camera').value>0?portalAt(map.markers,t,f,eye,sceneGenerators):null;
+  const base=transform(normal,choreograph(director.auto?map:null,t,camera(t,f,+$('#camera').value),+$('#camera').value));
+  const lines=p?(p.mix<1?morphPaths(base,transform(p.lines,p.camera),p.mix):transform(p.lines,p.camera)):base;
+  renderer.draw(lines,f,t,+$('#ink').value);
   $('#scene').value=director.next;
   requestAnimationFrame(animate);
 }
