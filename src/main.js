@@ -1,3 +1,4 @@
+import {mountStoryboard} from './storyboard.js';
 import {vectorize} from './vectorizer.js';
 import {morphPaths} from './morph.js';
 import {analyze} from './analyzer.js';
@@ -32,6 +33,18 @@ $('#art').onchange=async()=>{
   }
  }catch(e){$('#artStatus').textContent=e.message;}finally{input.disabled=false;input.value='';}
 };
+const story=document.createElement('section');story.style.display='block';document.querySelector('main').append(story);
+mountStoryboard(story,{
+ getMap:()=>map,
+ refresh:()=>{if(map)mountTimeline(timeline,map,audio,sceneNames);},
+ register:async(blob,marker,targetMap)=>{
+  const lines=await vectorize(blob,{threshold:+$('#threshold').value,invert:false});
+  if(map!==targetMap||!map.markers.includes(marker))throw Error('Музыкальная карта изменилась');
+  const index=sceneNames.length,name='AI · '+marker.time.toFixed(1)+' s';
+  sceneNames.push(name);sceneGenerators.push(()=>lines);director.count=sceneNames.length;
+  $('#scene').add(new Option(name,index));marker.scene=index;
+ }
+});
 $('#file').onchange=async()=>{
   const file=$('#file').files[0];if(!file)return;
   audio.pause();if(url)URL.revokeObjectURL(url);
