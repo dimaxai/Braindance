@@ -7,6 +7,7 @@ import {AudioEngine} from './audio.js';
 import {sceneNames,sceneGenerators} from './scenes.js';
 import {Renderer} from './renderer.js';
 import {Director} from './director.js';
+import {choreograph} from './music-director.js';
 import {eye,camera,transform} from './semantic.js';
 sceneNames.push('Глаз / смысловая анимация');sceneGenerators.push(eye);
 const $=s=>document.querySelector(s);
@@ -55,7 +56,7 @@ $('#file').onchange=async()=>{
   director.lastChange=0;director.beats=0;engine.lastBeat=-1;engine.previousBass=0;
   const id=++loadId;map=null;timeline.replaceChildren();$('#play').disabled=true;$('#status').textContent='Анализ музыки…';
   let decoder;
-  try {decoder=new AudioContext();const buffer=await decoder.decodeAudioData(await file.arrayBuffer());const result=await analyze(buffer,p=>{if(id===loadId)$('#status').textContent='Анализ: '+Math.round(p*100)+'%';});if(id!==loadId)return;map=result;mountTimeline(timeline,map,audio,sceneNames);$('#status').textContent='Музыкальная карта готова';}catch(e){if(id===loadId)$('#status').textContent='Анализ не удался: '+e.message;}finally{if(decoder)await decoder.close();if(id===loadId){$('#play').disabled=false;$('#play').textContent='▶ Старт';}}
+  try {decoder=new AudioContext();const buffer=await decoder.decodeAudioData(await file.arrayBuffer());const result=await analyze(buffer,p=>{if(id===loadId)$('#status').textContent='Анализ: '+Math.round(p*100)+'%';});if(id!==loadId)return;map=result;map.markers.forEach((m,i)=>m.scene=i%6);mountTimeline(timeline,map,audio,sceneNames);$('#status').textContent='Музыкальная карта готова';}catch(e){if(id===loadId)$('#status').textContent='Анализ не удался: '+e.message;}finally{if(decoder)await decoder.close();if(id===loadId){$('#play').disabled=false;$('#play').textContent='▶ Старт';}}
 };
 $('#play').onclick=async()=>{
   try{
@@ -73,7 +74,7 @@ function animate(now){
   if(map&&director.auto)Object.assign(director,stateAt(map.markers,t));else director.update(f,t,dt);
   const a=sceneGenerators[director.current](t,f);
   const b=director.current===director.next?a:sceneGenerators[director.next](t,f);
-  renderer.draw(transform(a===b?a:morphPaths(a,b,director.mix),camera(t,f,+$('#camera').value)),f,t,+$('#ink').value);
+  renderer.draw(transform(a===b?a:morphPaths(a,b,director.mix),choreograph(director.auto?map:null,t,camera(t,f,+$('#camera').value),+$('#camera').value)),f,t,+$('#ink').value);
   $('#scene').value=director.next;
   requestAnimationFrame(animate);
 }
