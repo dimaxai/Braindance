@@ -1,7 +1,7 @@
 import {musicalEvents} from './events.js';
 import {detectDrops} from './drops.js';
 /** Offline analysis: FFT band energy, spectral flux, tempo and section novelty. */
-function fft(real,imag){
+export function fft(real,imag){
  const n=real.length;
  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[real[i],real[j]]=[real[j],real[i]];[imag[i],imag[j]]=[imag[j],imag[i]];}}
  for(let len=2;len<=n;len*=2){for(let j=0;j<len/2;j++){const a=-2*Math.PI*j/len,c=Math.cos(a),s=Math.sin(a);for(let i=j;i<n;i+=len){const k=i+len/2,r=real[k]*c-imag[k]*s,v=real[k]*s+imag[k]*c;real[k]=real[i]-r;imag[k]=imag[i]-v;real[i]+=r;imag[i]+=v;}}}

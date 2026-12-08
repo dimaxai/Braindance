@@ -33,10 +33,10 @@ function shotIndex(t){let i=0;while(i+1<shots.length&&t>=shots[i+1].t)i++;return
 function travel(t){let v=Math.max(0,t-14.208)*.92;for(const x of lanes.kick){if(x>=14.208&&x<t)v+=.23*(1-Math.exp(-(t-x)/.12));}return v;}
 const $=id=>document.getElementById(id);
 const canvas=$('stage'),ctx=canvas.getContext('2d',{alpha:false});
-const audio=new Audio('./Shatter%20the%20Silence%20(1).mp3');audio.preload='auto';
+const audio=new Audio(new URL('../Shatter the Silence (1).mp3',import.meta.url));audio.preload='auto';
 const art=new Map();let ready=false,ended=false,rendered=-1,frameCost=0;
 async function load(id){
- const res=await fetch('./groove-art/'+id+'.json');if(!res.ok)throw Error(id+' / HTTP '+res.status);
+ const res=await fetch(new URL(`../groove-art/${id}.json`,import.meta.url));if(!res.ok)throw Error(id+' / HTTP '+res.status);
  const a=await res.json();
  if(id==='tunnel'){a.paths=a.paths.map(d=>new Path2D(d));}
  else a.groups=a.groups.map(([id,x,y,main,fine])=>({id,x:x*W,y:y*H,main:new Path2D(main),fine:new Path2D(fine)}));

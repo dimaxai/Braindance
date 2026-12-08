@@ -1,1 +1,64 @@
-<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Braindance</title><link rel="stylesheet" href="./src/style.css"></head><body><main><header>BRAINDANCE / SHATTER THE SILENCE</header><canvas id="stage"></canvas><section><button id="play" disabled>▶ Старт</button><button id="demo">Демо</button><a href="./groove.html" style="color:#eee;border:1px solid #777;border-radius:6px;padding:10px;text-decoration:none">Groove 003 / ритм</a><a href="./aperture.html" style="color:#eee;border:1px solid #555;border-radius:6px;padding:10px;text-decoration:none">Aperture / AI-эпизод</a><label>Свой трек <input id="file" type="file" accept="audio/*"></label><button id="advanced">Раскадровка</button><span id="live"></span><p id="status">Загрузка демо…</p><div class="advanced-panel"><select id="scene"></select><label><input id="auto" type="checkbox" checked> Автосцены</label></div></section></main><script type="module" src="./src/main.js"></script></body></html>
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#141513" />
+    <title>Braindance — генератор клипов</title>
+    <link rel="stylesheet" href="./src/film.css" />
+  </head>
+  <body>
+    <header class="mast">
+      <strong class="brand" lang="en">BRAINDANCE</strong>
+      <nav aria-label="Инструменты">
+        <a href="./studio.html">Раскадровка</a
+        ><label class="upload">Свой трек<input type="file" id="file" accept="audio/*" /></label>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div><h1 id="title" lang="en">Shatter the Silence</h1></div>
+        <button id="export" disabled>Сохранить видео ↓</button>
+      </div>
+      <div class="workspace">
+        <section id="player" aria-label="Клип">
+          <div class="screen" id="screen">
+            <canvas id="stage" width="800" height="600" aria-label="Анимированная гравюра"></canvas>
+            <button id="full" aria-label="Во весь экран" title="Во весь экран">⛶</button>
+          </div>
+          <div class="transport">
+            <div class="control-row">
+              <button id="play" class="primary" disabled>Смотреть</button>
+              <button id="drop" disabled>К дропу</button><output id="time">0:00 / 4:49</output>
+            </div>
+            <div class="wave">
+              <canvas id="wave" aria-hidden="true"></canvas>
+              <input
+                id="seek"
+                type="range"
+                min="0"
+                max="289.16"
+                step=".02"
+                value="0"
+                aria-label="Позиция в клипе"
+                disabled
+              />
+            </div>
+          </div>
+        </section>
+        <aside>
+          <div class="list-head">
+            <h2>Монтаж</h2>
+            <span id="count"></span>
+          </div>
+          <div id="cuts" role="group" aria-label="Перейти к плану"></div>
+        </aside>
+      </div>
+      <div class="foot">
+        <p id="status" role="status">Загружаю гравюры…</p>
+        <a id="download" hidden>Скачать запись ↓</a>
+      </div>
+    </main>
+    <script type="module" src="./src/film-player.js"></script>
+  </body>
+</html>

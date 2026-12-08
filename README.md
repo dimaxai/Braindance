@@ -2,10 +2,31 @@
 
 Sound-driven white-ink animation engine. Local audio analysis, procedural scenes and line morphing.
 
+## Full-length player
+
+[Play Shatter the Silence](https://dimaxai.github.io/Braindance-/) · [Eye to drop, 2:25](https://dimaxai.github.io/Braindance-/#t=145.6)
+
+The default player performs the entire 4:49 recording in 44 edited shots using the nine engravings in `groove-art/`. Each pen stroke has a persistent identity, pivot and phase. A spatial deformation field bends the figure, iris, fabric or architecture underneath it. Seeking samples the same geometry at the same song time. The previous storyboard and drawing importer are available at `studio.html`.
+
+Use **Свой трек** to analyze a local audio file and generate a new cut from the same artwork. The supplied song has a curated edit. Uploaded tracks use automatic shot selection. The analysis measures low-, mid- and high-band attacks plus sustained energy from the mix. It runs locally. **Сохранить видео** records the song from its start with sound when the browser supports MediaRecorder and canvas capture. Keep the tab visible. The browser chooses a supported MP4 or WebM codec.
+
+For a reproducible 960 × 720, 25 fps H.264/AAC export, install Node and FFmpeg and run from the project root:
+
+```sh
+node scripts/render-film.mjs clip.mp4
+node scripts/render-film.mjs my-clip.mp4 my-track.wav
+```
+
+The offline exporter and browser use the same score, cuts and stroke renderer. To rebuild the bundled score after editing the recording:
+
+```sh
+node scripts/score.mjs "Shatter the Silence (1).mp3" film/shatter-score.json
+```
+
 ## Run
 Open index.html through a static HTTP server (`python -m http.server 8000`) or use `npm install` and `npm run dev`.
 
-## Architecture
+## Earlier storyboard engine
 - `src/audio.js`: audio analysis
 - `src/scenes.js`: normalized scene geometry
 - `src/morph.js`: path resampling and interpolation
