@@ -70,7 +70,7 @@ test('the continuation camera starts at the same projection, never reverses and 
   const { continuationCamera,FLIGHT_GROUPS }=await import('../src/opening-shot.js');
   const f={kick:.6,side:.24};
   const c=continuationCamera(12,f);
-  for(const [k,v] of Object.entries({z:0,x:0,height:2.56,horizon:.345,bank:0,yaw:0,lens:1}))
+  for(const [k,v] of Object.entries({z:0,x:0,height:1.255,horizon:.363,bank:0,yaw:0,lens:1}))
     assert.equal(Math.abs(c[k]-v),0);
   assert.ok(continuationCamera(12.04,f).z<.01);
   for(let t=12.04;t<30;t+=.04)assert.ok(continuationCamera(t,f).z>continuationCamera(t-.04,f).z);
@@ -95,4 +95,17 @@ test('the forest-eye preview preserves one renderer through the blink and circul
     });
   }
   assert.notEqual(frame(30.70,cues),frame(31.10,cues));
+});
+
+test('the forest handoff does not raise then drop the camera',async()=>{
+  const { continuationCamera }=await import('../src/opening-shot.js');
+  const f={kick:.6,side:.24,snap:.3};
+  let min=Infinity,max=-Infinity;
+  for(let n=270;n<=347;n++){
+    const t=n/25,c=t<12?introCamera(t,f):continuationCamera(t,f);
+    assert.ok(c.height<1.6);
+    if(t>=11.56&&t<=12.60){min=Math.min(min,c.height);max=Math.max(max,c.height);}
+  }
+  assert.equal(min,1.255);
+  assert.equal(max,1.255);
 });

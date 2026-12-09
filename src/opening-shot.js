@@ -41,6 +41,15 @@ function camera(t, f) {
   return {z, x:(center(z+5)-center(5))*ahead,
     height:2.56-impact+.035*f.kick*ahead, horizon:.345+shudder+.009*ahead};
 }
+export const LEVEL_HANDOFF = Object.freeze({start:10.64, hold:11.54, release:12.60, end:13.88});
+function levelHandoff(t,c){
+  // Keep the eye line low while swapping from the stamp rail to the forest
+  // rail. Position along the path and all audio cues remain untouched.
+  const {start,hold,release,end}=LEVEL_HANDOFF;
+  const u=ramp(t,start,hold)*(1-ramp(t,release,end));
+  if(!u)return c;
+  return {...c,height:mix(c.height,1.255,u),horizon:mix(c.horizon,.363,u)};
+}
 const FLY_END = 12;
 const DRIVE_HITS=[.020,...[.205,1.070,1.736,2.597,2.790,2.981,3.851,4.910,5.386,
   5.675,5.869,6.061],6.442,6.928,7.885,8.748,8.938,9.131,10.196,10.580,11.353];
@@ -62,7 +71,7 @@ export function introCamera(t,f) {
   const power=powerAt(t), head= Math.exp(-t*3)*.35;
   const rail=flightRail(t);
   const x = mix(0,center(rail+.5)+.57*Math.cos(t*1.12+.7)-.14*f.side,follow);
-  return {
+  return levelHandoff(t,{
     z:Math.min(0,rail+follow*(.48*power+.31*f.kick)),
     x,
     height:mix(2.56,.91+.33*Math.sin(t*.78+.23)**2+.15*power+.13*f.kick,follow),
@@ -71,7 +80,7 @@ export function introCamera(t,f) {
     yaw:follow*(.068*Math.sin(t*1.14+.66)+.018*f.side),
     lens:1+follow*(.18+head+.09*power+.075*f.kick),
     follow,power
-  };
+  });
 }
 function project(camera,x,y,z) {
   const d = z-camera.z+3.16;
@@ -546,12 +555,12 @@ export function continuationCamera(t,f) {
   const dip=ramp(t,23.83,24.25)-ramp(t,25.22,26.98);
   const rumble=ramp(t,24.06,24.21)*(1-ramp(t,24.42,25.02));
   const sway=breathe*(.51*Math.sin((t-14.02)*1.12)+.24*Math.sin((t-14.02)*2.1));
-  return {z, x:blend*(center(z+4)+sway+.09*f.side),
+  return levelHandoff(t,{z, x:blend*(center(z+4)+sway+.09*f.side),
     height:2.56+blend*(-1.30+.24*Math.sin(t*.83)+.115*f.kick+.37*glide-.39*dip),
     horizon:.345+blend*(.057+.039*Math.sin(t*1.14)+.046*glide-.077*dip),
     bank:blend*(-.11*Math.sin(t*1.03)+.045*f.side+.047*rumble*Math.sin(t*34)),
     yaw:blend*(.044*Math.sin(t*.71)-.019*f.side),
-    lens:1+blend*(.072+.035*f.kick+.10*glide+.17*dip), follow:1, power:blend*f.kick};
+    lens:1+blend*(.072+.035*f.kick+.10*glide+.17*dip), follow:1, power:blend*f.kick});
 }
 
 const CLOSE=(z,c)=>ramp(z-c.z,-.92,-.42);
@@ -810,7 +819,7 @@ export function paintOpening(m, stroke, mask=()=>{}) {
   const t=m.t;
   if(t>12)return continueFlight(m,stroke,mask);
   const fly=introCamera(t,m);
-  const c=fly ?? camera(t,m);
+  const c=fly ?? levelHandoff(t,camera(t,m));
   if(fly){
     brokenTrail(t,c,stroke,m);
     if(fly.follow<1) path(t,c,(p,w)=>stroke(p,w*(1-fly.follow)),m);
