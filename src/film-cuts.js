@@ -1,4 +1,8 @@
 export const titles = {
+  steps: 'Следы',
+  runner: 'Бег',
+  forest: 'Лес падает',
+  saw: 'Резы',
   city: 'Бегущий город',
   eye: 'Око',
   tunnel: 'Сквозь зрачок',
@@ -13,11 +17,11 @@ export const titles = {
 // Edit decisions for the original recording, snapped to measured transients.
 // Framing values are scale, focal X and focal Y in the original illustration.
 const edit = [
-  [0, 'city', 1.64, 0.49, 0.59],
-  [6.4, 'city', 1.07, 0.52, 0.45],
-  [12.5, 'face', 1.3, 0.72, 0.44],
-  [18.7, 'labyrinth', 1.28, 0.39, 0.61],
-  [24.6, 'rupture', 1.13, 0.53, 0.5],
+  [0, 'steps', 1, 0.5, 0.5],
+  [6.4, 'runner', 1, 0.5, 0.5],
+  [12.5, 'forest', 1, 0.5, 0.5],
+  [18.7, 'eye', 1, 0.5, 0.5],
+  [24.6, 'tunnel', 1, 0.5, 0.5],
   [31, 'city', 1.34, 0.48, 0.55],
   [37.1, 'weightlessness', 1.13, 0.49, 0.44],
   [43.2, 'face', 1.06, 0.56, 0.52],
@@ -36,11 +40,7 @@ const edit = [
   [135.4, 'face', 1.27, 0.64, 0.44],
   [145.6, 'eye', 1.08, 0.5, 0.43],
   [154.2, 'tunnel', 1, 0.5, 0.5],
-  [159.052, 'rupture', 1.12, 0.52, 0.49],
-  [162.125, 'city', 1.76, 0.5, 0.59],
-  [165.208, 'labyrinth', 1.32, 0.41, 0.58],
-  [168.281, 'face', 1.37, 0.71, 0.4],
-  [171.893, 'city', 1.13, 0.51, 0.48],
+  [159.06, 'saw', 1, 0.5, 0.5],
   [177.4, 'rupture', 1.46, 0.53, 0.52],
   [184.6, 'labyrinth', 1.16, 0.48, 0.49],
   [190.7, 'face', 1.49, 0.72, 0.42],
@@ -57,6 +57,7 @@ const edit = [
   [259.9, 'weightlessness', 1.14, 0.5, 0.51],
   [267.1, 'vortex', 1.14, 0.48, 0.52],
   [274.8, 'silence', 1.3, 0.5, 0.62],
+  [283.6, 'steps', 1, 0.5, 0.5],
 ];
 
 function snap(lanes, t, window = 0.19) {
@@ -80,7 +81,7 @@ function snap(lanes, t, window = 0.19) {
 export function makeCuts(score, original = false) {
   if (original)
     return edit.map(([time, id, zoom, x, y], i) => ({
-      time: i ? snap(score.lanes, time) : 0,
+      time: i && id !== 'saw' ? snap(score.lanes, time) : time,
       id,
       zoom,
       x,

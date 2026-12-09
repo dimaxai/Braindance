@@ -1,6 +1,7 @@
 import { InkRenderer, prepareArt, prepareScore } from './ink.js';
 import { analyzeInk, waveform } from './film-score.js';
 import { titles, makeCuts, cutIndex } from './film-cuts.js';
+import { procedural } from './line-film.js';
 
 const $ = (id) => document.getElementById(id);
 const audio = new Audio();
@@ -152,7 +153,7 @@ function mount(name, url, newScore, original) {
   $('count').textContent = String(cuts.length).padStart(2, '0');
   $('drop').textContent = original ? 'К дропу' : 'К акценту';
   const landmark = original
-    ? cuts.find((c) => c.time > 158 && c.id === 'rupture')
+    ? cuts.find((c) => c.id === 'saw')
     : cuts
         .slice(1)
         .sort(
@@ -377,7 +378,7 @@ async function init() {
     };
     const [, map, file] = await Promise.all([
       Promise.all(
-        Object.keys(titles).map(async (id) => {
+        Object.keys(titles).filter((id) => !procedural.has(id)).map(async (id) => {
           const url = new URL(`../groove-art/${id}.json`, import.meta.url);
           art.set(id, prepareArt(await load(url)));
         }),

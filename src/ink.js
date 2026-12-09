@@ -2,6 +2,7 @@
 // anatomical movement; each stroke bends, rolls and recoils within that field.
 import { accents } from './film-score.js';
 import { cutIndex } from './film-cuts.js';
+import { paintLineShot, procedural } from './line-film.js';
 
 const COLS = 49,
   ROWS = 37,
@@ -322,25 +323,14 @@ export class InkRenderer {
         u = clamp(a / Math.max(0.01, end - s.time));
       const sign = index % 2 ? 1 : -1,
         m = { ...f, t, age: a, u, sign };
-      if (s.id === 'tunnel') {
-        const distance = a * 0.94 + 0.22 * (score.distanceAt(t) - score.distanceAt(s.time));
-        const phase = distance - Math.floor(distance);
-        for (let l = -4; l <= 2; l++) {
-          const depth = l + phase,
-            scale = Math.pow(2.42, depth);
-          const roll = 0.095 * Math.sin(a * 0.84) + depth * 0.12;
-          this.paint(
-            art.get(s.id),
-            s,
-            m,
-            opacity * ease((scale - 0.022) / 0.07),
-            scale,
-            0.5,
-            0.495,
-            roll,
-            true,
-          );
-        }
+      if (procedural.has(s.id)) {
+        const { width: w, height: h, ink } = this;
+        const travel = Math.max(0, score.distanceAt(t) - score.distanceAt(s.time));
+        paintLineShot(s.id, { ...m, travel, gait: travel * .57 + a * 1.24 }, (line, weight) => {
+          const power = opacity * weight * clamp(w / 550, .8, 1.7) * 390;
+          for (let j = 1; j < line.length; j++)
+            segment(ink, w, h, line[j-1][0]*w, line[j-1][1]*h, line[j][0]*w, line[j][1]*h, power);
+        });
         return;
       }
       const energetic = ['rupture', 'labyrinth', 'city'].includes(s.id);
@@ -350,12 +340,6 @@ export class InkRenderer {
       let cx = s.x + sign * (rail - 0.5) * 0.032 + f.side * (energetic ? 0.009 : 0.002);
       let cy = s.y + 0.013 * Math.sin(a * 0.65) * (0.35 + f.mid);
       let angle = sign * 0.016 * (rail - 0.5) + f.side * (energetic ? 0.021 : 0.005);
-      if (s.id === 'eye' && cuts[index + 1]?.id === 'tunnel') {
-        const dive = ease((u - 0.61) / 0.39);
-        scale *= 1 + 3.8 * dive * dive;
-        cx += (0.502 - cx) * dive;
-        cy += (0.414 - cy) * dive;
-      }
       if (s.id === 'rupture') {
         scale += 0.16 * Math.exp(-a / 0.22);
         angle += sign * 0.028 * Math.exp(-a / 0.18);

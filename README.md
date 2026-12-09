@@ -4,9 +4,15 @@ Sound-driven white-ink animation engine. Local audio analysis, procedural scenes
 
 ## Full-length player
 
-[Play Shatter the Silence](https://dimaxai.github.io/Braindance-/) · [Eye to drop, 2:25](https://dimaxai.github.io/Braindance-/#t=145.6)
+### Line film: Shatter the Silence
 
-The default player performs the entire 4:49 recording in 44 edited shots using the nine engravings in `groove-art/`. Each pen stroke has a persistent identity, pivot and phase. A spatial deformation field bends the figure, iris, fabric or architecture underneath it. Seeking samples the same geometry at the same song time. The previous storyboard and drawing importer are available at `studio.html`.
+The bundled 4:49 track has a directed edit: footprints, a run into the forest, falling trees,
+the original procedural eye, the dive through its pupil and a chainsaw that cuts across the frame on the dense section.
+Jump to `#t=145.6` for the main eye sequence or use **К дропу** for its payoff at 2:39.
+The shot timings follow the score; the renderer draws and moves white strokes at playback time.
+Bass drives the stride and tunnel momentum, and the saw cuts on selected measured attacks.
+Earlier engraved scenes still appear between story sequences. ASCII mode is not included in this branch.
+The previous storyboard and drawing importer are available at `studio.html`.
 
 Use **Свой трек** to analyze a local audio file and generate a new cut from the same artwork. The supplied song has a curated edit. Uploaded tracks use automatic shot selection. The analysis measures low-, mid- and high-band attacks plus sustained energy from the mix. It runs locally. **Сохранить видео** records the song from its start with sound when the browser supports MediaRecorder and canvas capture. Keep the tab visible. The browser chooses a supported MP4 or WebM codec.
 
@@ -15,9 +21,12 @@ For a reproducible 960 × 720, 25 fps H.264/AAC export, install Node and FFmpeg 
 ```sh
 node scripts/render-film.mjs clip.mp4
 node scripts/render-film.mjs my-clip.mp4 my-track.wav
+node scripts/render-film.mjs eye-drop.mp4 --range 145.6 177.4
+BD_COMPACT=1 node scripts/render-film.mjs phone.mp4
 ```
 
-The offline exporter and browser use the same score, cuts and stroke renderer. To rebuild the bundled score after editing the recording:
+The default export is 960 × 720; `BD_COMPACT=1` uses 640 × 480 and a lower bitrate.
+The offline exporter and browser use the same score, cuts and stroke renderer. Run renderer tests with `node --test tests/*.test.mjs`. To rebuild the bundled score after editing the recording:
 
 ```sh
 node scripts/score.mjs "Shatter the Silence (1).mp3" film/shatter-score.json
