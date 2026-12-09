@@ -29,7 +29,7 @@ const runDistance = (t) => {
 function camera(t, f) {
   const distance = runDistance(t);
   const ahead = ease(distance/14);
-  const z = .92*distance - .9*ahead;
+  const z = .98*distance - .9*ahead;
   const impact = t<LAND?0:Math.exp(-(t-LAND)*11)*.047;
   const shudder = t<FALL?0:Math.exp(-(t-FALL)*4)*.009*Math.sin((t-FALL)*32);
   return {z, x:(center(z+5)-center(5))*ahead,
@@ -138,95 +138,124 @@ function actor(t) {
     flinch:ramp(t,24.08,24.48)-ramp(t,25.18,26.05)};
 }
 
-function runner(t,camera,stroke,f,mask) {
-  if(t<ENTER)return;
-  const a=actor(t);
-  const {x,z,phase,running,head,bounce,flinch}=a;
-  const opacity = ramp(t,ENTER,ENTER+.13);
-  const scale=1.40-.07*running;
-  const world = ([lx,ly,lz=0]) => [x+lx*scale,ly*scale,z+lz*scale];
-  const draw=(line,w=.9)=>worldStroke(line.map(world),camera,stroke,w*opacity);
-  const cut=(line,strength=.96)=>mask(line.map(p=>project(camera,...world(p))),strength*opacity);
-  const push=.22*running+.28*flinch;
-  const hips=1.02+bounce*.55, shoulders=1.60+bounce;
-  const hoodH=1.83+bounce;
-  const wind = .08*Math.sin(phase*1.43) + .05*Math.sin(t*7.2) + .10*f.snap;
-  // Tattered fabric forms a black mass with illuminated fold edges, not a wire skeleton.
-  const cloak=[
-    [-.13,shoulders+.04,push-.04],[-.35,shoulders-.10,push-.10],[-.37,hips+.10,-.18],
-    [-.54-wind,hips-.31,-.42],[-.32,hips-.18,-.22],[-.40,hips-.47,-.50],
-    [-.18,hips-.29,-.29],[-.10,hips-.49,-.56],[.02,hips-.27,-.28],
-    [.18,hips-.41,-.49],[.19,hips-.20,-.26],[.43+wind,hips-.33,-.46],
-    [.30,hips+.14,-.27],[.35,shoulders-.11,push-.08],[.11,shoulders+.047,push-.03],
-    [-.13,shoulders+.04,push-.04]
-  ];
-  cut(cloak);
-  draw(cloak,1.26);
-  for(let i=0;i<6;i++) {
-    const target=cloak[3+i], x0=-.22+i*.087;
-    draw(seq(19,u=>[mix(x0,target[0],u)+u*(1-u)*.13*Math.sin(u*6+i+t*4),
-      mix(shoulders-.075,target[1],u),mix(push-.115,target[2]-.034,u)]),.39+.34*rand(i+8));
-  }
-  draw([[-.30,shoulders-.12,push-.09],[-.18,shoulders-.17,push-.14],[-.012,shoulders-.116,push-.15],
-    [.18,shoulders-.19,push-.13],[.30,shoulders-.12,push-.08]],.72);
-  for(let i=0;i<12;i++){
-    const u=i/12, y=hips-.19+.49*u, w=.054+.036*rand(i+44);
-    const edge=-.36+u*.035+.029*Math.sin(i);
-    draw([[edge,y,-.235],[edge+w,y+.088,-.22]],.32+.19*rand(i+68));
-  }
-
-  // This is the back-view hood until the runner checks over their shoulder.
-  // Then an angular mask appears inside the same silhouette and turns away again.
-  const ca=Math.cos(head), sa=Math.sin(head);
-  const hp=(hx,hy,hz)=>[hx*ca+hz*sa,hoodH+hy, push+hz*ca-hx*sa];
-  const hood=[
-    [-.185,-.075,-.02],[-.146,.110,-.015],[-.018,.283,.026],[.114,.176,.025],
-    [.194,.016,.009],[.144,-.138,-.036],[.067,-.209,-.064],[-.106,-.179,-.083],
-    [-.185,-.075,-.02]
-  ].map(p=>hp(...p));
-  cut(hood);
-  draw(hood,1.39);
-  draw([hp(-.145,.04,-.048),hp(-.080,.166,-.05),hp(-.011,.233,-.034),hp(.042,.112,-.09),hp(.039,-.049,-.13),
-    hp(.084,-.139,-.086)],.65);
-  draw([hp(-.137,-.07,-.068),hp(-.076,-.148,-.093),hp(.031,-.171,-.116)],.51);
-  const look = ramp(head,.37,1.05);
-  if(look>0){
-    const visor = [
-      [-.096,.059,.102],[.067,.084,.093],[.159,.006,.036],[.132,-.068,.060],
-      [.041,-.165,.122],[-.039,-.14,.136],[-.092,-.069,.123],[-.096,.059,.102]
-    ].map(p=>hp(...p));
-    cut(visor,.88*look);
-    draw(visor,1.01*look);
-    draw([hp(-.076,.023,.131),hp(-.023,-.010,.149),hp(.023,.011,.158),hp(.085,.031,.111)],1.50*look);
-    draw([hp(.039,-.025,.163),hp(.026,-.074,.159),hp(.046,-.104,.147),hp(.024,-.149,.141)],.62*look);
-    draw([hp(.093,-.035,.10),hp(.077,-.077,.12),hp(.069,-.101,.125)],.53*look);
-  }
-  function limbs(a,b,c,thickness,w){
-    const contour = [ [a[0]-thickness,a[1],a[2]], [b[0]-thickness*.80,b[1],b[2]],
-      [c[0]-thickness*.56,c[1]+.016,c[2]],[c[0]+thickness*.62,c[1],c[2]],
-      [b[0]+thickness*.68,b[1]+.014,b[2]],[a[0]+thickness,a[1],a[2]],[a[0]-thickness,a[1],a[2]] ];
-    draw(contour,w);
-    draw([a,b,c],w*.40);
-    for(let j=1;j<=4;j++){
-      const u=j/5, X=mix(a[0],b[0],u), Y=mix(a[1],b[1],u), Z=mix(a[2],b[2],u);
-      draw([[X-thickness*.68,Y-.04,Z],[X+thickness*.64,Y+.019,Z]],w*.43);
+// The reference pose is rebuilt as an articulated drawing. Curve samples
+// preserve the shape of the fabric and limbs as their anchors move in 3D.
+function rounded(points,samples=6){
+  const out=[];
+  for(let i=0;i<points.length-1;i++){
+    const a=points[Math.max(0,i-1)], b=points[i], c=points[i+1], d=points[Math.min(points.length-1,i+2)];
+    for(let n=0;n<samples;n++){
+      const u=n/samples,u2=u*u,u3=u2*u;
+      out.push(b.map((v,k)=>(2*v+(-a[k]+c[k])*u+(2*a[k]-5*v+4*c[k]-d[k])*u2+(-a[k]+3*v-3*c[k]+d[k])*u3)/2));
     }
   }
-  for(const side of [-1,1]) {
-    const ph=phase+(side<0?Math.PI:0), ss=Math.sin(ph), cc=Math.cos(ph);
-    const lift=running*Math.max(0,cc);
-    const both=Math.max(0,bounce-.15);
-    const heel=[side*.132,.07+.47*lift+both, running*ss*.51-.066];
-    const knee=[side*(.145+.035*lift), (hips+heel[1])*.51+.018,heel[2]*.59+.14+.18*lift];
-    limbs([side*.122,hips+.07,-.045],knee,heel,.074,.92);
-    draw([[heel[0]-.044,heel[1]-.018,heel[2]-.126],[heel[0]+.053,heel[1]-.024,heel[2]-.126],
-      [heel[0]+.05,heel[1]-.012,heel[2]+.165],[heel[0]-.042,heel[1]-.011,heel[2]+.140],
-      [heel[0]-.044,heel[1]-.018,heel[2]-.126]],.84);
-    const elbow=[side*(.336+.045*flinch),shoulders-.25+.08*running*ss,-.11+.30*running*ss];
-    const hand=[side*(.287+.17*flinch),elbow[1]-.19+.12*running*(1+ss)*.5,
-      elbow[2]+.13+.13*running-.04*flinch];
-    limbs([side*.247,shoulders-.073,push*.68],elbow,hand,.055,.86);
+  out.push(points.at(-1));
+  return out;
+}
+
+function runner(t,camera,stroke,f,mask) {
+  if(t<ENTER)return;
+  const {x,z,phase,running,head,bounce,flinch}=actor(t);
+  const opacity=ramp(t,ENTER,ENTER+.13);
+  const pitch=.20*running+.28*flinch;
+  const scale=1.38;
+  const yHip=1.01+bounce*.55, yShoulder=1.61+bounce;
+  const hw=.22+.025*running*Math.cos(phase);
+  const twist=running*.11*Math.sin(phase);
+  const fold=.065*Math.sin(t*5.36)+.11*running*Math.cos(phase+.3);
+  const world=([a,b,c=0])=> [x+a*scale,b*scale,z+c*scale];
+  const draw=(pts,w=.9)=>worldStroke(pts.map(world),camera,stroke,w*opacity);
+  const line=(pts,w=.9)=>draw(rounded(pts),w);
+  const shadow=(pts,weight=1)=>mask(pts.map(p=>project(camera,...world(p))),weight*opacity);
+
+  function limb(centres,widths,w=1){
+    const edge=(side)=>centres.map(([a,b,c],i)=>[a+side*widths[i],b,c+.019*(1-side)]);
+    const outline=rounded([...edge(-1),...edge(1).reverse(),edge(-1)[0]],4);
+    shadow(outline,.89);
+    draw(outline,w);
+    line(centres.map(([a,b,c],i)=>[a-widths[i]*.32,b+.017,c-.031]),w*.48);
+    for(let i=1;i<centres.length-1;i++){
+      const [a,b,c]=centres[i],r=widths[i];
+      line([[a-r*.79,b-.020,c-.034],[a+.08*r,b+.035,c-.055],[a+r*.66,b+.013,c-.025]],w*.49);
+    }
   }
+  for(const side of [-1,1]){
+    const ph=phase+(side===1?Math.PI:0);
+    const stride=Math.sin(ph)*running;
+    const lifted=Math.max(0,-stride);
+    const air=Math.max(0,bounce-.15);
+    const footX=side*(.12+.043*lifted)+.035*stride;
+    const footY=.055+.52*lifted+air;
+    const footZ=.48*stride+.08;
+    const knee=[side*(.115+.043*lifted), footY*.50+yHip*.49+.024,footZ*.46+.17+.085*lifted];
+    limb([[side*.149,yHip+.09,.018], [side*.143,yHip-.19,knee[2]-.040], knee,
+      [footX-.012,footY+.195,footZ+.064],[footX,footY+.078,footZ]], [.096,.102,.069,.056,.045], 1.03);
+
+    // In the swing pose the rising heel turns toward camera and exposes the tread.
+    const flip=Math.max(.10,lifted);
+    const boot=rounded([[-.055,0,-.116],[-.077,.018,-.073],[-.074,.039,.037],[-.058,.061,.159],
+      [-.012,.051,.194],[.064,.049,.153],[.075,.026,.037],[.060,.012,-.091],[.022,0,-.126],[-.055,0,-.116]],4);
+    const bootPt=([a,b,c])=>[footX+a,footY+b+flip*c*.90,footZ+c*(1-.74*flip)-b*.40];
+    shadow(boot.map(bootPt),.89);
+    draw(boot.map(bootPt),1.16);
+    for(let j=0;j<7;j++){
+      const d=-.081+.037*j, dw=(j===0||j===6?.045:.062);
+      draw([[-dw,.017,d],[-.016,.031,d+.006],[.009,.030,d-.005],[dw,.020,d+.013]].map(bootPt),.50+.32*lifted);
+    }
+
+    const elbow=[side*(.309+.08*flinch+.056*lifted),yShoulder-.27+.15*stride,pitch-.22*stride];
+    const wrist=[elbow[0]-side*.031,elbow[1]-.12+.11*lifted,elbow[2]+.20+.11*lifted];
+    limb([[side*hw,yShoulder-.02,pitch+.062*side*twist],
+      [side*(hw+.076),yShoulder-.111,pitch-.07*stride],elbow,wrist],[.081,.074,.052,.044],1.04);
+    line([[wrist[0]-.041,wrist[1],wrist[2]],[wrist[0]-.044,wrist[1]-.082,wrist[2]+.02],
+      [wrist[0]+.018,wrist[1]-.097,wrist[2]+.02],[wrist[0]+.047,wrist[1]-.04,wrist[2]],[wrist[0]-.041,wrist[1],wrist[2]]],.85);
+  }
+
+  const coat=[
+    [-.105,yShoulder+.055,pitch-.043],[-.255,yShoulder+.005,pitch-.067],[-.294,yShoulder-.10,pitch-.094],
+    [-.205,yHip+.18,-.16],[-.315-fold,yHip-.063,-.28],[-.46-fold,yHip-.27,-.46],
+    [-.306-fold*.68,yHip-.233,-.46],[-.227,yHip-.335,-.43],[-.058,yHip-.402,-.51],
+    [.109,yHip-.377,-.42],[.242,yHip-.229,-.37],[.365+fold,yHip-.281,-.47],
+    [.426+fold,yHip-.358,-.59],[.395+fold,yHip-.17,-.40],
+    [.252,yHip+.081,-.228],[.227,yHip+.294,pitch*.45-.09],[.288,yShoulder-.092,pitch-.09],
+    [.232,yShoulder+.006,pitch-.04],[.103,yShoulder+.062,pitch-.055],[-.105,yShoulder+.055,pitch-.043]
+  ];
+  const contour=rounded(coat,5);
+  shadow(contour);
+  draw(contour,1.35);
+  line([coat[1],[-.08,yShoulder-.11,pitch-.165],[.033,yShoulder-.166,pitch-.18],coat[17]],.80);
+  const folds=[
+    [coat[2],[-.126,yHip+.314,-.21],coat[8]],
+    [coat[2],[-.161,yHip+.205,-.239],coat[5]],
+    [coat[16],[.09,yHip+.31,-.23],coat[7]],
+    [coat[16],[.188,yHip+.076,-.275],coat[11]],
+    [coat[15],[.229,yHip+.042,-.287],coat[12]],
+    [[-.034,yShoulder-.151,pitch-.17],[.038,yHip+.20,-.26],coat[9]],
+  ];
+  folds.forEach((v,i)=>line(v,.50+.32*rand(i+8)));
+  for(let k=0;k<8;k++){
+    const u=k/9, by=yHip-.334+.45*u, a=mix(.004,.163,u), b=mix(.214,.202,u);
+    draw([[a,by,-.426+.18*u],[b,by+.105,-.403+.17*u]],.38+.10*rand(k+5));
+    const zx=mix(-.43-fold,-.206,u);
+    draw([[zx,by+.055,-.45+.22*u],[zx+.087,by+.143,-.412+.21*u]],.42);
+  }
+
+  const ca=Math.cos(head), sa=Math.sin(head), hh=yShoulder+.239;
+  const hp=([a,b,c])=>[a*ca+c*sa,hh+b,pitch+c*ca-a*sa];
+  const hood=rounded([[-.157,-.099,-.051],[-.177,-.020,-.016],[-.131,.111,-.002],
+    [-.016,.224,.017],[.093,.165,.029],[.145,.052,.014],[.174,-.049,-.021],
+    [.104,-.132,-.066],[-.005,-.151,-.094],[-.125,-.136,-.075],[-.157,-.099,-.051]],5).map(hp);
+  shadow(hood);draw(hood,1.28);
+  line([[-.015,.204,-.017],[-.035,.089,-.077],[-.063,.008,-.115],[-.127,-.078,-.084]].map(hp),.68);
+  line([[-.153,-.049,-.060],[-.075,-.089,-.120],[.019,-.120,-.135],[.109,-.096,-.091]].map(hp),.62);
+  line([[-.095,-.112,-.115],[.014,-.132,-.145],[.095,-.131,-.109]].map(hp),.40);
+  if(head>.58){
+    const look=ramp(head,.58,1.30);
+    line([[.047,.096,.095],[.128,.061,.082],[.152,.008,.077],[.112,-.038,.115],
+      [.133,-.075,.072],[.083,-.116,.061]].map(hp),.93*look);
+    line([[.079,.024,.115],[.119,.016,.112],[.134,.024,.106]].map(hp),.87*look);
+  }
+
   if(t>=LAND && t<LAND+.52){
     const u=clamp((t-LAND)/.52);
     for(let j=0;j<27;j++){
@@ -237,11 +266,30 @@ function runner(t,camera,stroke,f,mask) {
     }
   }
 }
-
-const ROOTS=[12.06,12.54,12.90,14.06,14.72,15.46,16.76,17.16,18.00,18.40,19.54,20.06,20.74,21.38,22.46,23.70,24.06,24.66,25.46,26.24,27.28];
+// Mapped to measured attacks in the forest phrase: three spaced landings, then
+// three close hits. Keeping the map explicit preserves sync when seeking.
+export const TREE_GROUPS=[
+  [12.06,12.90,13.76,14.46,14.62,14.82],
+  [15.50,16.38,17.16,18.00,18.20,18.40],
+  [19.54,20.60,21.28,21.86,22.02,22.22],
+  [22.92,23.70,24.66,27.22,27.44,27.62],
+];
+const ROOTS=TREE_GROUPS.flat();
 function forest(t,camera,stroke,f) {
-  if(t<ENTER)return;
+  if(t<ENTER-.16)return;
   const draw=(p,w)=>worldStroke(p,camera,stroke,w);
+  // Distant trunks rise out of the vanishing point in the first few accents.
+  for(let i=0;i<34;i++){
+    const wave=ROOTS[Math.floor(i/4)]-.05;
+    const u=ramp(t,wave,wave+.19);
+    if(u<=0)continue;
+    const z=36+rand(i+793)*47, side=i%2===0?-1:1;
+    const x=center(z)+side*(1.9+rand(i+72)*13);
+    const h=(4.1+4.0*rand(i+636))*u;
+    const ridge=.13+rand(i+37)*.63;
+    draw([[x,0,z],[x+.17,h*.56,z],[x+ridge,h,z]],.26*u);
+    if(u>.3)draw([[x+.17,h*.56,z],[x+.87*side,h*.74,z]],.18*u);
+  }
   const fallBase = 26.0;
   for(let i=92;i>=0;i--){
     const side=i%2===0?-1:1;
@@ -249,17 +297,21 @@ function forest(t,camera,stroke,f) {
     const z=1.7+1.23*n+rand(i+41)*1.6;
     if(z<camera.z-.9)continue;
     const born=ROOTS[Math.min(ROOTS.length-1,Math.floor(n*.64))];
-    const growth=ramp(t,born-.012,born+.095+rand(i+49)*.20);
-    if(growth<=0)continue;
+    const approach=clamp((t-born+.135)/.135);
+    if(approach<=0)continue;
+    const airborne=(1-approach*approach)*(6.1+rand(i+282)*2.1);
+    const landingAge=t-born;
+    const settle=landingAge<0?0:Math.exp(-landingAge*12)*Math.sin(landingAge*45)*.15;
+    const growth=ramp(t,born-.135,born-.068);
     const row=(n%4===0 ? 1.95:2.24)+rand(i+61)*2.10;
     const x=center(z)+side*row;
     const h=(3.25+3.75*rand(i+33))*(n%5===0?.81:1);
     const radius=.07+.17*rand(i+93);
     const bend=.26*(rand(i+22)-.5)+.19*side;
-    const lean = bend+.024*Math.sin(t*.96+i)+.017*f.hat;
-    const pt=(u,lateral=0,long=0)=>[x+lean*u*u+lateral*radius*(1-.83*u)+.030*Math.sin(u*8.6+i)*u, h*u, z+long+.15*u*u*side];
+    const lean = bend+.024*Math.sin(t*.96+i)+.017*f.hat+settle*.61;
+    const pt=(u,lateral=0,long=0)=>[x+lean*u*u+lateral*radius*(1-.83*u)+.030*Math.sin(u*8.6+i)*u, airborne + h*u + settle*u, z+long+.15*u*u*side];
     const depth=clamp((z-camera.z+1)/7);
-    const w=growth*(.21+.22*(1-depth)+.22*rand(i+72));
+    const w=growth*(.27+.21*(1-depth)+.18*rand(i+72)+.15*(landingAge>=0?Math.exp(-landingAge*10):0));
     for (const b of [-1,-.57,.14,.65,1]) draw(seq(14,u=>pt(u*growth,b)),w*(b===1||b===-1?1.18:.70));
     for (let j=0;j<6;j++){
       const u=.28+j*.102+rand(i+j*49+169)*.064;
@@ -273,6 +325,16 @@ function forest(t,camera,stroke,f) {
       draw([[x0,y0,z0],elbow,tip],w*.91);
       draw([elbow,[tip[0]-dx*.21,tip[1]+len*.24,tip[2]-.18]],w*.74);
       if(j%2===0)draw([tip,[tip[0]+dir*.11,tip[1]+len*.27,tip[2]+.15]],w*.47);
+    }
+    if(landingAge>=0 && landingAge<.47){
+      const u=landingAge/.47;
+      for(let j=0;j<8;j++){
+        const angle=rand(i*59+j+21)*TAU,d=.11+u*(.35+rand(j+i*17)*.7);
+        const dx=d*Math.cos(angle),dz=d*Math.sin(angle);
+        const dy=Math.sin(u*Math.PI)*rand(i+j*173+48)*.3;
+        draw([[x+dx,dy,z+dz],[x+dx+.065*Math.cos(angle),dy+.02,z+dz+.10*Math.sin(angle)]],
+          (.81-.65*u)*(1-u));
+      }
     }
     for(let j=0;j<3;j++){
       const a = i*47+j*17, u = (j+.5)/8*growth, p=pt(u,.47);
@@ -315,11 +377,34 @@ function forest(t,camera,stroke,f) {
   }
 }
 
+function inkDust(t,camera,stroke,f){
+  // Small streaks from the original treatment: sparse in quiet sections,
+  // with a short beat-driven scatter rather than constant static noise.
+  const trail = t<ENTER ? STAMPS.concat(ROAD_HITS.map(([at])=>at)) : ROOTS;
+  const hit = trail.reduce((last,at)=>at<=t&&at>last?at:last,-2);
+  const age=t-hit;
+  if(age<0 || age>.55) return;
+  const v=age/.55;
+  const active=t>=ENTER;
+  for(let i=0;i<(active?51:31);i++){
+    const r=rand(i+351+Math.round(hit*100));
+    const d=rand(i+730)*rand(i+106)*17 + .42;
+    const z=camera.z+d+.24*v;
+    const side=i%2===0?-1:1;
+    const x=center(z)+side*(.45+3.45*r)*(1+.17*v);
+    const y=rand(i+143)*(active?2.45:.24)*(.55+.45*Math.sin(v*Math.PI));
+    const len=.027+.094*rand(i+272)*(1+f.hat*.85);
+    worldStroke([[x,y,z],[x+len*side,y+.018*(r-.5),z-.080]],camera,stroke,
+      (1-v)**1.55*(.24+.35*r)*(active?1:.86));
+  }
+}
+
 export function paintOpening(m, stroke, mask=()=>{}) {
   const t=m.t;
   const c=camera(t,m);
   path(t,c,stroke,m);
   for(let i=0;i<STAMPS.length;i++)footprint(i,t,c,stroke,m);
   forest(t,c,stroke,m);
+  inkDust(t,c,stroke,m);
   runner(t,c,stroke,m,mask);
 }

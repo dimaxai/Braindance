@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { InkRenderer, prepareScore } from '../src/ink.js';
-import { OPENING_END, openingCuts, paintOpening, STAMPS, roadReach } from '../src/opening-shot.js';
+import { OPENING_END, openingCuts, paintOpening, STAMPS, roadReach, TREE_GROUPS } from '../src/opening-shot.js';
 import { makeCuts } from '../src/film-cuts.js';
 
 const raw = JSON.parse(await readFile(new URL('../film/shatter-score.json', import.meta.url)));
@@ -52,4 +52,13 @@ test('each motif is three spaced steps then a tight three-hit burst',()=>{
   assert.equal(roadReach(6.0),0);
   assert.ok(roadReach(6.12)>.15);
   assert.equal(roadReach(9.20),1);
+});
+
+test('tree landings follow spaced triplets then fast hits in the source score',()=>{
+  const bass=new Set(raw.lanes[0].filter(([,amplitude])=>amplitude>=140).map(([time])=>time));
+  for (const [a,b,c,d,e,f] of TREE_GROUPS){
+    assert.ok(b-a>.55 && c-b>.55);
+    assert.ok(e-d>=.15 && e-d<=.23 && f-e>=.15 && f-e<=.23);
+    for(const cue of [a,b,c,d,e,f]) assert.ok(bass.has(Math.round(cue*1000)));
+  }
 });
