@@ -65,3 +65,12 @@ test('tree landings follow spaced triplets then fast hits in the source score',(
     for(const cue of [a,b,c,d,e,f]) assert.ok(bass.has(Math.round(cue*1000)));
   }
 });
+
+test('chase refinement is bounded to the second scene', async()=>{
+  const { chaseWindow, CHASE_START, CHASE_END }=await import('../src/opening-shot.js');
+  assert.equal(CHASE_START,12);
+  assert.equal(CHASE_END,24.06);
+  for(const t of [0,5.75,11.99,12,24.06,25,30])assert.equal(chaseWindow(t),0);
+  assert.ok(chaseWindow(13.4)>.99);
+  assert.ok(chaseWindow(23.9)<.25);
+});

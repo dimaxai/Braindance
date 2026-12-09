@@ -10,6 +10,11 @@ const seq = (n, fn) => Array.from({length:n+1}, (_,i)=>fn(i/n,i));
 const ramp = (t,a,b) => ease((t-a)/(b-a));
 const LAND = 12.54, ENTER = 12.06, FALL = 24.06;
 export const OPENING_END = 30;
+// The second scene has its own envelope. Outside it the approved intro and
+// the pre-existing downstream frames are unchanged, including on seeks.
+export const CHASE_START=12;
+export const CHASE_END=FALL;
+export const chaseWindow=t=>ramp(t,CHASE_START,12.46)*(1-ramp(t,23.36,CHASE_END));
 const HALF_ROAD = 1.58;
 export const openingTitles = {
   opening: 'Следы и тропа',
@@ -32,8 +37,12 @@ function camera(t, f) {
   const z = .98*distance - .9*ahead;
   const impact = t<LAND?0:Math.exp(-(t-LAND)*11)*.047;
   const shudder = t<FALL?0:Math.exp(-(t-FALL)*4)*.009*Math.sin((t-FALL)*32);
-  return {z, x:(center(z+5)-center(5))*ahead,
-    height:2.56-impact+.035*f.kick*ahead, horizon:.345+shudder+.009*ahead};
+  const chase=chaseWindow(t);
+  const look=ramp(t,12.54,13.23)*(1-ramp(t,13.57,14.61));
+  const sway=ramp(t,14.15,15.46)*Math.sin((t-14.15)*.85);
+  return {z, x:(center(z+5)-center(5))*ahead+chase*(-.27*look+.21*sway),
+    height:2.56-impact+.035*f.kick*ahead-chase*(.15*look+.045*sway),
+    horizon:.345+shudder+.009*ahead+chase*(.037*look-.013*sway)};
 }
 const FLY_END = 12;
 const DRIVE_HITS=[.020,...[.205,1.070,1.736,2.597,2.790,2.981,3.851,4.910,5.386,
@@ -256,6 +265,7 @@ function actor(t) {
   const duck=.54*(ramp(t,24.07,24.60)-ramp(t,25.39,26.24));
   return {z,x:center(z)+running*.058*Math.sin(phase), phase, running,
     head:1.75*(ramp(t,12.62,13.07)-ramp(t,13.33,14.04))*(1-running),
+    notice:chaseWindow(t)*ramp(t,13.07,13.45)*(1-ramp(t,13.78,14.34)),
     bounce:airborne-crouch-duck-.09*running*Math.cos(phase*2),
     flinch:ramp(t,24.08,24.48)-ramp(t,25.18,26.05)};
 }
@@ -277,7 +287,7 @@ function rounded(points,samples=6){
 
 function runner(t,camera,stroke,f,mask) {
   if(t<ENTER)return;
-  const {x,z,phase,running,head,bounce,flinch}=actor(t);
+  const {x,z,phase,running,head,bounce,flinch,notice}=actor(t);
   const opacity=ramp(t,ENTER,ENTER+.13);
   const pitch=.20*running+.28*flinch;
   const scale=1.38;
@@ -362,8 +372,11 @@ function runner(t,camera,stroke,f,mask) {
     draw([[zx,by+.055,-.45+.22*u],[zx+.087,by+.143,-.412+.21*u]],.42);
   }
 
-  const ca=Math.cos(head), sa=Math.sin(head), hh=yShoulder+.239;
-  const hp=([a,b,c])=>[a*ca+c*sa,hh+b,pitch+c*ca-a*sa];
+  const ca=Math.cos(head), sa=Math.sin(head), hh=yShoulder+.239-.033*notice;
+  const hp=([a,b,c])=>{
+    const lean=notice*.23, bc=b*Math.cos(lean)-c*Math.sin(lean), cc=c*Math.cos(lean)+b*Math.sin(lean);
+    return [a*ca+cc*sa,hh+bc,pitch+cc*ca-a*sa];
+  };
   const hood=rounded([[-.157,-.099,-.051],[-.177,-.020,-.016],[-.131,.111,-.002],
     [-.016,.224,.017],[.093,.165,.029],[.145,.052,.014],[.174,-.049,-.021],
     [.104,-.132,-.066],[-.005,-.151,-.094],[-.125,-.136,-.075],[-.157,-.099,-.051]],5).map(hp);
@@ -521,6 +534,39 @@ function inkDust(t,camera,stroke,f){
   }
 }
 
+const TRAIL_CUES = [13.40,13.76,14.06,14.46,14.62,14.82];
+function chaseInk(t,c,stroke,f) {
+  const life=chaseWindow(t);
+  if(life<=0)return;
+  // Reactivate the existing footprints in sequence as the runner looks down,
+  // then carry their light into the same depth as the beat-planted trees.
+  for(let i=0;i<TRAIL_CUES.length;i++){
+    const age=t-TRAIL_CUES[i];
+    if(age<0||age>.55)continue;
+    footprint(i+1,t,c,stroke,f,0,life*.98*Math.exp(-age*7));
+  }
+  for(const s of [-1,1]) for(let i=0;i<69;i++){
+    const z=1.22+i*.68+rand(i+s*71)*.4;
+    if(z<c.z-.44||z>c.z+19)continue;
+    const dist=z-c.z;
+    const light=life*(.68+.21*f.hat+.11*f.kick)*ramp(dist,-.44,.60)*(1-ramp(dist,9,19));
+    const a=rand(i+s*28), x=center(z)+s*(1.60+1.58*a*a), d=.035+.17*rand(i*13+2);
+    // Fine tufts and splinters frame the path without crossing the prints.
+    worldStroke([[x,0,z],[x+s*d*.62,d*.73,z+.060],[x+s*d,d*1.13,z+.09]],
+       c,stroke,light*(.21+.34*rand(i*17+s)));
+    if(i%3===0)worldStroke([[x,0,z],[x-s*d*.64,d*.40,z+.24]],c,stroke,light*.4);
+  }
+  for(let i=0;i<21;i++){
+    const z=c.z+.5+rand(i*5+101)*13, side=i%2===0?-1:1;
+    const v=(t*(.33+.21*rand(i+9))+rand(i+29))%1;
+    const x=center(z)+side*(1.64+rand(i*6+5)*2.12)+v*.62*side;
+    const y=.18+rand(i+42)*2.38+v*.45;
+    const d=.029+.041*f.hat+.065*f.kick;
+    worldStroke([[x,y,z],[x+side*d,y+d*.23,z-.04]],c,stroke,
+      life*Math.sin(Math.PI*v)*(.16+.55*f.hat+.27*f.kick));
+  }
+}
+
 export function paintOpening(m, stroke, mask=()=>{}) {
   const t=m.t;
   const fly=introCamera(t,m);
@@ -534,6 +580,7 @@ export function paintOpening(m, stroke, mask=()=>{}) {
     path(t,c,stroke,m);
     for(let i=0;i<STAMPS.length;i++)footprint(i,t,c,stroke,m);
   }
+  chaseInk(t,c,stroke,m);
   forest(t,c,stroke,m);
   inkDust(t,c,stroke,m);
   runner(t,c,stroke,m,mask);
