@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { InkRenderer, prepareScore } from '../src/ink.js';
-import { OPENING_END, openingCuts, paintOpening } from '../src/opening-shot.js';
+import { OPENING_END, openingCuts, paintOpening, STAMPS, roadReach } from '../src/opening-shot.js';
 import { makeCuts } from '../src/film-cuts.js';
 
 const raw = JSON.parse(await readFile(new URL('../film/shatter-score.json', import.meta.url)));
@@ -41,4 +41,15 @@ test('marks before six are soles only; road adds long polylines thereafter',()=>
   assert.ok(trace(5.96).length>0);
   assert.ok(trace(5.96).every(n=>n<90));
   assert.ok(trace(6.6).some(n=>n>=90));
+});
+
+
+test('each motif is three spaced steps then a tight three-hit burst',()=>{
+  for(const [a,b,c,d,e,f] of [STAMPS.slice(0,6),STAMPS.slice(6)]){
+    assert.ok(b-a>.46 && c-b>.46);
+    assert.ok(e-d>.16 && e-d<.23 && f-e>.16 && f-e<.23);
+  }
+  assert.equal(roadReach(6.0),0);
+  assert.ok(roadReach(6.12)>.15);
+  assert.equal(roadReach(9.20),1);
 });

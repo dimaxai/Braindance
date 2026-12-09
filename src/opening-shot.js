@@ -49,21 +49,31 @@ function worldStroke(points,camera,stroke,w) {
   }
   if(path.length>1)stroke(path,w);
 }
-// Strong measured attacks chosen from the low-band lane of the supplied song.
-// Their world positions never reset at the character/forest cue.
-const STAMPS=[.22,1.08,1.76,2.62,3.40,4.26,4.92,5.70,6.38,7.24,7.90,8.78,9.54,10.22,10.96,11.86];
+// Two voiced six-note phrases. Auditioned against the low and middle attack
+// bands in the source edit, rather than a uniform beat grid.
+export const STAMPS=[.205,1.070,1.736,2.597,2.790,2.981,3.851,4.910,5.386,5.675,5.869,6.061];
+export const ROAD_HITS=[[6.061,.19],[6.442,.36],[6.928,.57],[7.885,.70],
+  [8.748,.82],[8.938,.91],[9.131,1]];
+export function roadReach(t) {
+  let value=0;
+  for(const [at,target] of ROAD_HITS) {
+    if(t<at) break;
+    value=mix(value,target,ramp(t,at-.012,at+.049));
+  }
+  return value;
+}
 const SOLE=[[-.42,-.49],[-.33,-.77],[-.01,-.91],[.27,-.88],[.46,-.69],[.45,-.43],
   [.29,-.19],[.24,.14],[.30,.48],[.22,.72],[-.10,.81],[-.35,.67],[-.41,.4],
   [-.33,.16],[-.29,-.05],[-.47,-.24],[-.42,-.49]];
 function footprint(i,t,camera,stroke,f) {
   const when=STAMPS[i];
-  const depth=1.08+1.65*i;
+  const depth=1.08+1.80*i;
   const side=i%2===0?-1:1;
   const x=center(depth)+side*(.43+.06*Math.sin(i*.68));
-  const appear=ramp(t,when,when+.105);
+  const appear=t>=when?1:0;
   if(!appear || depth<camera.z-.4) return;
-  const flash = Math.exp(-(t-when)*5.5);
-  const weight = appear*(.65+.37*flash)*(.70+.30/(1+.08*depth));
+  const flash = Math.exp(-(t-when)*14);
+  const weight = appear*(.49+.72*flash)*(.70+.30/(1+.08*depth));
   const draw=(pts,w)=>worldStroke(pts.map(([a,b])=>[x+a*.46+side*b*.125,.009,depth-b*.72]),camera,stroke,w*weight);
   draw(SOLE,.98);
   draw([[-.31,-.43],[-.25,-.65],[.07,-.77],[.31,-.68],[.35,-.52]],.57);
@@ -83,19 +93,27 @@ function footprint(i,t,camera,stroke,f) {
 }
 
 function path(t,camera,stroke,f) {
-  const reveal=ramp(t,6.00,11.96);
+  const reveal=roadReach(t);
   if(reveal<=0)return;
   // Ink grows from the nearest prints toward the vanishing point.
   // Reveal in projected distance, not world depth: the pen tip stays visible.
   const start = camera.z-.60, invNear=1/2.56, invFar=1/148.16;
   const far= camera.z+1/mix(invNear,invFar,reveal)-3.16;
   for (const side of [-1,1]) {
+    const flicker=ROAD_HITS.reduce((a,[at])=>Math.max(a,t>=at?Math.exp(-(t-at)*15):0),0);
     const points=seq(92,u=> {
       const z = mix(far,start,u*u*.73+u*.27);
       return [center(z)+side*(HALF_ROAD+.10*Math.sin(z*.40)),0,z];
     });
-    worldStroke(points,camera,stroke,.69);
-    worldStroke(points.map(([x,y,z])=>[x+side*.095,y,z+.03]),camera,stroke,.23+.08*f.mid);
+    worldStroke(points,camera,stroke,.67+.35*flicker);
+    worldStroke(points.map(([x,y,z],i)=>[x+side*(.10+.068*flicker*Math.sin(i*1.17)),y,z+.03]),camera,stroke,.23+.17*flicker+.08*f.mid);
+    if(flicker>.15) {
+      const streak=seq(18,u=>{
+        const z=far+u*(2.2+reveal*3.2);
+        return [center(z)+side*(HALF_ROAD+.16*(1-u)),.016,z];
+      });
+      worldStroke(streak,camera,stroke,.53*flicker);
+    }
     if(reveal>.08) for(let j=0;j<60;j++){
       const z = j*1.37+.8*rand(j+93);
       if(z>far || z<camera.z-.5) continue;
@@ -115,44 +133,73 @@ function actor(t) {
   const airborne=3.55*(1-Math.pow(clamp((t-ENTER)/(LAND-ENTER)),2));
   const duck=.54*(ramp(t,24.07,24.60)-ramp(t,25.39,26.24));
   return {z,x:center(z)+running*.058*Math.sin(phase), phase, running,
-    head:.69*Math.sin(clamp((t-12.72)/1.20)*TAU)*(1-running),
+    head:1.75*(ramp(t,12.62,13.07)-ramp(t,13.33,14.04))*(1-running),
     bounce:airborne-crouch-duck-.09*running*Math.cos(phase*2),
     flinch:ramp(t,24.08,24.48)-ramp(t,25.18,26.05)};
 }
 
-function runner(t,camera,stroke,f) {
+function runner(t,camera,stroke,f,mask) {
   if(t<ENTER)return;
   const a=actor(t);
   const {x,z,phase,running,head,bounce,flinch}=a;
   const opacity = ramp(t,ENTER,ENTER+.13);
-  const draw=(line,w=.9)=>worldStroke(line.map(([lx,ly,lz=0])=>[x+lx,ly,z+lz]),camera,stroke,w*opacity);
-  const push=.18*running+.28*flinch;
+  const scale=1.40-.07*running;
+  const world = ([lx,ly,lz=0]) => [x+lx*scale,ly*scale,z+lz*scale];
+  const draw=(line,w=.9)=>worldStroke(line.map(world),camera,stroke,w*opacity);
+  const cut=(line,strength=.96)=>mask(line.map(p=>project(camera,...world(p))),strength*opacity);
+  const push=.22*running+.28*flinch;
   const hips=1.02+bounce*.55, shoulders=1.60+bounce;
   const hoodH=1.83+bounce;
-  const hw=.146, hh=.187;
-  const body=[
-    [-.109,shoulders+.015,push],[-.245,shoulders-.022,push*.80],[-.288,shoulders-.13,push*.56],
-    [-.209,hips+.11,-.065],[-.173,hips,-.075],[.185,hips,-.076],[.243,hips+.23,.005],
-    [.28,shoulders-.093,push*.7],[.218,shoulders-.015,push*.8],[.098,shoulders+.018,push],
-    [-.109,shoulders+.015,push]
+  const wind = .08*Math.sin(phase*1.43) + .05*Math.sin(t*7.2) + .10*f.snap;
+  // Tattered fabric forms a black mass with illuminated fold edges, not a wire skeleton.
+  const cloak=[
+    [-.13,shoulders+.04,push-.04],[-.35,shoulders-.10,push-.10],[-.37,hips+.10,-.18],
+    [-.54-wind,hips-.31,-.42],[-.32,hips-.18,-.22],[-.40,hips-.47,-.50],
+    [-.18,hips-.29,-.29],[-.10,hips-.49,-.56],[.02,hips-.27,-.28],
+    [.18,hips-.41,-.49],[.19,hips-.20,-.26],[.43+wind,hips-.33,-.46],
+    [.30,hips+.14,-.27],[.35,shoulders-.11,push-.08],[.11,shoulders+.047,push-.03],
+    [-.13,shoulders+.04,push-.04]
   ];
-  draw(body,1.16);
-  draw([[-.23,shoulders-.08,push*.47],[-.08,shoulders-.17,push*.35],[.08,shoulders-.165,push*.35],[.23,shoulders-.07,push*.50]],.81);
-  draw([[0,shoulders-.19,push*.32],[-.033,hips+.36,-.087],[.006,hips+.055,-.10]],.69);
-  for(let j=0;j<9;j++) {
-    const u=j/9;
-    const ly=mix(hips+.08,shoulders-.18,u);
-    draw([[-.17-.045*u,ly,-.067],[-.032,ly+.045,-.081]],.36+.13*f.mid);
-    if(j%2===0)draw([[.05,ly+.02,-.079],[.19+.03*u,ly+.075,-.036]],.36);
+  cut(cloak);
+  draw(cloak,1.26);
+  for(let i=0;i<6;i++) {
+    const target=cloak[3+i], x0=-.22+i*.087;
+    draw(seq(19,u=>[mix(x0,target[0],u)+u*(1-u)*.13*Math.sin(u*6+i+t*4),
+      mix(shoulders-.075,target[1],u),mix(push-.115,target[2]-.034,u)]),.39+.34*rand(i+8));
   }
+  draw([[-.30,shoulders-.12,push-.09],[-.18,shoulders-.17,push-.14],[-.012,shoulders-.116,push-.15],
+    [.18,shoulders-.19,push-.13],[.30,shoulders-.12,push-.08]],.72);
+  for(let i=0;i<12;i++){
+    const u=i/12, y=hips-.19+.49*u, w=.054+.036*rand(i+44);
+    const edge=-.36+u*.035+.029*Math.sin(i);
+    draw([[edge,y,-.235],[edge+w,y+.088,-.22]],.32+.19*rand(i+68));
+  }
+
+  // This is the back-view hood until the runner checks over their shoulder.
+  // Then an angular mask appears inside the same silhouette and turns away again.
   const ca=Math.cos(head), sa=Math.sin(head);
   const hp=(hx,hy,hz)=>[hx*ca+hz*sa,hoodH+hy, push+hz*ca-hx*sa];
-  draw(seq(38,u=>hp(hw*Math.cos(TAU*u),hh*Math.sin(TAU*u),-.03)),1.24);
-  draw(seq(26,u=>hp((hw-.022)*Math.cos(TAU*u),hh*.88*Math.sin(TAU*u),-.06)),.54);
-  draw(seq(20,u=>hp(.025*Math.sin(u*Math.PI)-.043,-hh+hh*1.91*u,-.091-.028*Math.sin(Math.PI*u))),.46);
-  if(Math.abs(head)>.17){
-    const s=Math.sign(head);
-    draw([hp(s*.107,.056,-.02),hp(s*.16,.014,-.015),hp(s*.17,-.021,.001),hp(s*.12,-.045,.014)],.73);
+  const hood=[
+    [-.185,-.075,-.02],[-.146,.110,-.015],[-.018,.283,.026],[.114,.176,.025],
+    [.194,.016,.009],[.144,-.138,-.036],[.067,-.209,-.064],[-.106,-.179,-.083],
+    [-.185,-.075,-.02]
+  ].map(p=>hp(...p));
+  cut(hood);
+  draw(hood,1.39);
+  draw([hp(-.145,.04,-.048),hp(-.080,.166,-.05),hp(-.011,.233,-.034),hp(.042,.112,-.09),hp(.039,-.049,-.13),
+    hp(.084,-.139,-.086)],.65);
+  draw([hp(-.137,-.07,-.068),hp(-.076,-.148,-.093),hp(.031,-.171,-.116)],.51);
+  const look = ramp(head,.37,1.05);
+  if(look>0){
+    const visor = [
+      [-.096,.059,.102],[.067,.084,.093],[.159,.006,.036],[.132,-.068,.060],
+      [.041,-.165,.122],[-.039,-.14,.136],[-.092,-.069,.123],[-.096,.059,.102]
+    ].map(p=>hp(...p));
+    cut(visor,.88*look);
+    draw(visor,1.01*look);
+    draw([hp(-.076,.023,.131),hp(-.023,-.010,.149),hp(.023,.011,.158),hp(.085,.031,.111)],1.50*look);
+    draw([hp(.039,-.025,.163),hp(.026,-.074,.159),hp(.046,-.104,.147),hp(.024,-.149,.141)],.62*look);
+    draw([hp(.093,-.035,.10),hp(.077,-.077,.12),hp(.069,-.101,.125)],.53*look);
   }
   function limbs(a,b,c,thickness,w){
     const contour = [ [a[0]-thickness,a[1],a[2]], [b[0]-thickness*.80,b[1],b[2]],
@@ -202,7 +249,7 @@ function forest(t,camera,stroke,f) {
     const z=1.7+1.23*n+rand(i+41)*1.6;
     if(z<camera.z-.9)continue;
     const born=ROOTS[Math.min(ROOTS.length-1,Math.floor(n*.64))];
-    const growth=ramp(t,born,born+.32+rand(i+49)*.63);
+    const growth=ramp(t,born-.012,born+.095+rand(i+49)*.20);
     if(growth<=0)continue;
     const row=(n%4===0 ? 1.95:2.24)+rand(i+61)*2.10;
     const x=center(z)+side*row;
@@ -234,7 +281,7 @@ function forest(t,camera,stroke,f) {
   }
   // The hero ducks below a trunk that rotates about its actual root. The
   // camera, path and forest remain in the same coordinate system.
-  const form=ramp(t,16.76,17.68);
+  const form=ramp(t,16.76,17.02);
   if(form>0){
     const fall = (1-Math.cos(Math.PI*.5*clamp((t-FALL)/.82)))*1.36;
     const h=6.9, baseX=center(fallBase)-2.38;
@@ -268,11 +315,11 @@ function forest(t,camera,stroke,f) {
   }
 }
 
-export function paintOpening(m, stroke) {
+export function paintOpening(m, stroke, mask=()=>{}) {
   const t=m.t;
   const c=camera(t,m);
   path(t,c,stroke,m);
   for(let i=0;i<STAMPS.length;i++)footprint(i,t,c,stroke,m);
   forest(t,c,stroke,m);
-  runner(t,c,stroke,m);
+  runner(t,c,stroke,m,mask);
 }

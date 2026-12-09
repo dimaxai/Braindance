@@ -246,6 +246,30 @@ function segment(buf, w, h, x0, y0, x1, y1, power) {
   }
 }
 
+// Erase already drawn background through a silhouette while retaining its ink
+// contour. The opening character is a solid figure, even in a line-only film.
+function maskPolygon(ink,w,h,points,alpha) {
+  if(points.length<3 || alpha<=0) return;
+  const p=points.map(([x,y])=>[x*w,y*h]);
+  const first=Math.max(0,Math.ceil(Math.min(...p.map(v=>v[1]))));
+  const last=Math.min(h-1,Math.floor(Math.max(...p.map(v=>v[1]))));
+  const keep=1-clamp(alpha);
+  for(let y=first;y<=last;y++) {
+    const xx=[];
+    for(let i=0;i<p.length;i++){
+      const [x0,y0]=p[i], [x1,y1]=p[(i+1)%p.length];
+      if((y0<=y && y1>y)||(y1<=y && y0>y)) xx.push(x0+(y-y0)*(x1-x0)/(y1-y0));
+    }
+    xx.sort((a,b)=>a-b);
+    for(let i=0;i+1<xx.length;i+=2){
+      const start=Math.max(0,Math.ceil(xx[i])), stop=Math.min(w-1,Math.floor(xx[i+1]));
+      if(stop<start)continue;
+      if(keep<.005) ink.fill(0,y*w+start,y*w+stop+1);
+      else for(let x=start;x<=stop;x++) ink[y*w+x]*=keep;
+    }
+  }
+}
+
 export class InkRenderer {
   constructor(w, h) {
     this.width = w;
@@ -332,7 +356,7 @@ export class InkRenderer {
           for (let j = 1; j < line.length; j++)
             segment(ink, w, h, line[j-1][0]*w, line[j-1][1]*h, line[j][0]*w, line[j][1]*h, power);
         };
-        if (openingIds.has(s.id)) paintOpening(m, plot);
+        if (openingIds.has(s.id)) paintOpening(m, plot, (pts,alpha)=>maskPolygon(ink,w,h,pts,alpha*opacity));
         else paintLineShot(s.id, { ...m, travel, gait: travel * .57 + a * 1.24 }, plot);
         return;
       }
