@@ -66,11 +66,15 @@ test('tree landings follow spaced triplets then fast hits in the source score',(
   }
 });
 
-test('chase refinement is bounded to the second scene', async()=>{
-  const { chaseWindow, CHASE_START, CHASE_END }=await import('../src/opening-shot.js');
-  assert.equal(CHASE_START,12);
-  assert.equal(CHASE_END,24.06);
-  for(const t of [0,5.75,11.99,12,24.06,25,30])assert.equal(chaseWindow(t),0);
-  assert.ok(chaseWindow(13.4)>.99);
-  assert.ok(chaseWindow(23.9)<.25);
+test('the continuation camera starts at the same projection, never reverses and the forest is on actual onsets',async()=>{
+  const { continuationCamera,FLIGHT_GROUPS }=await import('../src/opening-shot.js');
+  const f={kick:.6,side:.24};
+  const c=continuationCamera(12,f);
+  for(const [k,v] of Object.entries({z:0,x:0,height:2.56,horizon:.345,bank:0,yaw:0,lens:1}))
+    assert.equal(Math.abs(c[k]-v),0);
+  assert.ok(continuationCamera(12.04,f).z<.01);
+  for(let t=12.04;t<30;t+=.04)assert.ok(continuationCamera(t,f).z>continuationCamera(t-.04,f).z);
+  for(const group of FLIGHT_GROUPS) {
+    for(const beat of group)assert.ok(raw.lanes[0].some(([ms,v])=>ms===Math.round(beat*1000)&&v>=140));
+  }
 });
