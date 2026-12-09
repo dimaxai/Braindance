@@ -34,11 +34,10 @@ node scripts/score.mjs "Shatter the Silence (1).mp3" film/shatter-score.json
 
 ### Opening study (0:00–0:42)
 
-The first twelve seconds fly low over the existing trail. Trees strike and bend
-on accents from the bundled recording, and a small runner recedes into the forest.
-The woodgrain fibers fold into a half-circle and then become the contours of the
-original procedural eye. Two score-locked blinks lead into a twisting pupil
-and a tunnel of circular rings. This is an opt-in render; it does not replace the full-film edit.
+The 30-second forest study keeps one trail and one camera through 0:12. At 0:24
+the camera pulls back as roots stay put and paired trunks meet along a ridge.
+The 42-second eye/tunnel study remains available as a separate opt-in render.
+Neither replaces the full-film edit.
 
 ```sh
 BD_COMPACT=1 BD_RATE=760k BD_BUFFER=940k node scripts/render-film.mjs opening-eye.mp4 --forest-eye

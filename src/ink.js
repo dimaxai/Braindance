@@ -356,7 +356,7 @@ export class InkRenderer {
           for (let j = 1; j < line.length; j++)
             segment(ink, w, h, line[j-1][0]*w, line[j-1][1]*h, line[j][0]*w, line[j][1]*h, power);
         };
-        if (openingIds.has(s.id)) paintOpening(m, plot, (pts,alpha)=>maskPolygon(ink,w,h,pts,alpha*opacity));
+        if (openingIds.has(s.id)) paintOpening(m, plot, (pts,alpha)=>maskPolygon(ink,w,h,pts,alpha*opacity), cuts.at(-1)?.id==='opening-pupil');
         else paintLineShot(s.id, { ...m, travel, gait: travel * .57 + a * 1.24 }, plot);
         return;
       }

@@ -88,7 +88,7 @@ test('the forest-eye preview preserves one renderer through the blink and circul
     .update(Buffer.from(renderer.frame(new Map(),eyeScore,cuts,t).buffer)).digest('hex');
   for(const t of [23.9,24.06,26.12,27.44,28.98,29.26,30.70,31.38,33.78,36.46,36.94,40.5]){
     const f=frame(t,cues);
-    assert.equal(f,frame(t,[cues[0]]));
+    assert.equal(f,frame(t,[cues[0],cues.at(-1)]));
     paintOpening({t,kick:.4,energy:.5,snap:.3,hat:.2,mid:.5,side:.1},(p,w)=>{
       assert.ok(p.flat().every(Number.isFinite));
       assert.ok(Number.isFinite(w));
@@ -108,4 +108,15 @@ test('the forest handoff does not raise then drop the camera',async()=>{
   }
   assert.equal(min,1.255);
   assert.equal(max,1.255);
+});
+
+test('the forest study keeps a continuous low camera at 12 and pulls back during the roof fold', async()=>{
+  const { roofCamera }=await import('../src/opening-shot.js');
+  const f={kick:.6,side:.24,snap:.3};
+  const left=roofCamera(12-.001,f),right=roofCamera(12+.001,f);
+  assert.ok(right.z>left.z);
+  for(const key of ['height','horizon','lens','bank','yaw'])
+    assert.ok(Math.abs(right[key]-left[key])<.001);
+  assert.ok(roofCamera(26.5,f).z<roofCamera(24.06,f).z-4);
+  assert.ok(roofCamera(29.8,f).z<roofCamera(26.5,f).z);
 });

@@ -16,7 +16,7 @@ const HALF_ROAD = 1.58;
 export const openingTitles = {
   opening: 'Следы и тропа',
   'opening-land': 'Лес',
-  'opening-fall': 'Лес ложится полукругом',
+  'opening-fall': 'Лес складывается',
   'opening-eye':'Глаз',
   'opening-pupil':'Сквозь зрачок',
 };
@@ -549,6 +549,12 @@ const railAfter=t=>{
   const a=u-1.42*(1-Math.exp(-u/1.42));
   return a*2.39+7.13*ramp(t,23.72,29.52);
 };
+const WORLD_JOIN=10.48;
+const pullBack=t=>smoother(t,23.72,26.50);
+export function sharedRail(t,z) {
+  const arrive=ramp(t,WORLD_JOIN,11.50)*(1-ramp(t,12.58,14.18));
+  return mix(z,(t-12)*.86,arrive);
+}
 export function continuationCamera(t,f) {
   const z=railAfter(t), blend=ramp(t,12,13.75), breathe=ramp(t,14.02,15.50);
   const glide=ramp(t,22.22,23.50)-ramp(t,24.06,24.66);
@@ -564,27 +570,35 @@ export function continuationCamera(t,f) {
 }
 
 const CLOSE=(z,c)=>ramp(z-c.z,-.92,-.42);
-function forestRamp(t,c,stroke,mask,m){
-  const blend=ramp(t,12,13.46);
+function forestRamp(t,c,stroke,mask,m,foldRoof=false){
+  const blend=ramp(t,foldRoof?11.57:12,13.46);
   const alpha=(z)=>CLOSE(z,c)*blend/(1+.044*Math.max(0,z-c.z));
   const objects=[];
   for(let i=0;i<140;i++){
     const s=i%2===0?-1:1, b=Math.floor(i/2);
-    const z=2.2+b*.88+rand(i+162)*.89;
+    const roof=foldRoof&&b>=27&&b<=34;
+    const z=roof?31.20+(b-27)*1.23+(s===-1?-.06:.06):2.2+b*.88+rand(i+162)*.89;
     if(z<c.z-.80||z>c.z+28)continue;
-    const x=center(z)+s*(1.84+rand(i+22)**1.4*4.77);
-    const cue=FLIGHT_BEATS[Math.min(FLIGHT_BEATS.length-1,Math.floor(b*.53))];
-    objects.push({i,z,x,s,cue});
+    const x=center(z)+s*(roof?5.0+.54*Math.sin((b-27)*.73):1.84+rand(i+22)**1.4*4.77);
+    const cue=roof?[16.38,17.16,18.00,18.20,18.40,19.54,20.60,21.28][b-27]:
+       FLIGHT_BEATS[Math.min(FLIGHT_BEATS.length-1,Math.floor(b*.53))];
+    objects.push({i,z,x,s,cue,roof,b});
   }
   objects.sort((a,b)=>b.z-a.z);
-  for(const {i,z,x,s,cue} of objects){
+  for(const {i,z,x,s,cue,roof,b} of objects){
     const rise=ramp(t,cue-.29,cue+.095), life=alpha(z)*rise;
     if(life<.001)continue;
-    const h=3.12+rand(i+260)*3.59, offset=(1-rise)**2*5.45, r=.10+.21*rand(i+858),
+    const h=roof?6.74+.37*rand(i+260):3.12+rand(i+260)*3.59, offset=(1-rise)**2*5.45, r=.10+.21*rand(i+858),
       slope=s*(.17+.5*rand(i+768)), roll=.56*Math.sin(z*.79);
     const shock=t>=cue?Math.sin((t-cue)*30)*Math.exp(-(t-cue)*11):0;
-    const P=(u,j=0,d=0)=>[x+(slope+.21*shock)*u*u+.083*Math.sin(u*8.6+i)+j*r*(1-u*.77),
-      h*u+offset,z+(roll*.43)*u+d];
+    const hinge=roof?[24.06,24.24,24.46,24.66,25.22,25.98,26.56,27.22][b-27]+(s>0?.09:0):0;
+    const fold=roof?smoother(t,hinge-.08,hinge+.62):0;
+    // Rotate each anchored trunk towards the same ridge, tapering before
+    // contact so the two roof slopes meet without crossing into an X.
+    const tip=center(z)+s*.105, dx=(tip-x)*fold;
+    const apex=roof?3.92+.19*Math.sin((b-27)*.47):0;
+    const P=(u,j=0,d=0)=>[x+dx*Math.pow(u,1.10)+(1-fold)*(slope+.21*shock)*u*u+
+      .072*Math.sin(u*8.6+i)*u+j*r*(1-u*.77),mix(h,apex,fold)*u+offset,z+(roll*.43)*u*(1-fold)+d];
     const plot=(p,w)=>worldStroke(p,c,stroke,w*life);
     const faceL=seq(20,u=>P(u,-1,-.027)), faceR=seq(20,u=>P(1-u,1,-.014));
     mask(faceL.concat(faceR).map(p=>project(c,...p)),.93*life);
@@ -595,7 +609,7 @@ function forestRamp(t,c,stroke,mask,m){
     }
     for(let j=0;j<8;j++){
       const u=.29+j*.094+rand(i+j*7+123)*.030, base=P(u), sig=j%2===0?-1:1,
-        reach=(.22+rand(i+j*12+82)*1.61)*(1-u*.38), length=reach*mix(.52,1,rand(i+j+59));
+        reach=(.22+rand(i+j*12+82)*1.61)*(1-u*.38)*(1-fold*.62), length=reach*mix(.52,1,rand(i+j+59));
       const b=[base[0]+sig*reach*.51,base[1]+length*.48,base[2]+.16*sig];
       const end=[b[0]+sig*reach*.54,b[1]+length*.35,b[2]+.47*roll];
       plot([base,b,end],.73);
@@ -606,6 +620,9 @@ function forestRamp(t,c,stroke,mask,m){
       const a=j*TAU/5+roll, len=r*(.81+rand(j+i)*3.11);
       plot([P(.03,Math.cos(a),Math.sin(a)*r),[x+len*.60*Math.cos(a),offset+.057,z+len*.60*Math.sin(a)],
        [x+len*Math.cos(a),offset+.017,z+len*Math.sin(a)]],.65);
+    }
+    if(roof&&t>=hinge+.52&&t<hinge+1.01){
+      const p=P(.93);stampImpact(i,t-hinge-.52,p[0],p[2],c,stroke,m,life*.85);
     }
     if(i%3===0 && t>=cue && t-cue<.39 && z-c.z<9)stampImpact(i,t-cue,x,z,c,stroke,m,life*.73);
   }
@@ -619,11 +636,11 @@ const smoother=(t,a,b)=>{
 };
 const lp=([a,b],[c,d],u)=>[mix(a,c,u),mix(b,d,u)];
 const degree=(r)=>r*TAU;
-function smallRunner(m,c,stroke,mask){
-  const t=m.t, visible=ramp(t,15.10,16.98)*(1-ramp(t,25.98,27.30));
+function smallRunner(m,c,stroke,mask,roof=false){
+  const t=m.t, visible=ramp(t,15.10,16.98)*(1-ramp(t,roof?26.83:25.98,roof?28.30:27.30));
   if(!visible)return;
   // A small figure stays rooted in the original world's trail. No new camera.
-  const z=railAfter(t)+mix(4.5,15.2,ramp(t,17.90,27.44));
+  const z=roof?Math.min(43,railAfter(t)+mix(4.5,7.3,ramp(t,17.90,27.44))):railAfter(t)+mix(4.5,15.2,ramp(t,17.90,27.44));
   const x=center(z)+.16*Math.sin(t*1.10);
   const gait=t*8.15, v=Math.sin(gait), w=Math.cos(gait);
   const up=.065*Math.abs(w);
@@ -815,8 +832,39 @@ function continueFlight(m,stroke,mask){
 }
 
 
-export function paintOpening(m, stroke, mask=()=>{}) {
+// A single world renderer covers the former cut at 12 seconds.
+export function roofCamera(t,f) {
+  const base=t<12?introCamera(t,f):continuationCamera(t,f);
+  const u=pullBack(t), railEnd=railAfter(23.72), coast=smoother(t,26.50,30.60);
+  const z=sharedRail(t,base.z);
+  return {...base, z:mix(z,railEnd-5.8-1.42*coast,u),
+    x:mix(base.x,center(34.1)+.34+.87*coast,u),
+    height:mix(base.height,3.54+.43*coast,u),horizon:mix(base.horizon,.439+.026*coast,u),
+    bank:mix(base.bank,.026,u),yaw:mix(base.yaw,-.035,u),
+    lens:mix(base.lens,1.02,u),follow:1,
+    power:mix(base.power,.60*f.kick,ramp(t,10.48,12.46))};
+}
+function continuousForest(m,stroke,mask){
+  const t=m.t,c=roofCamera(t,m);
+  // Same seeded ground before, during and after 12 s. No road overlay or
+  // second grid. Existing marks go behind the moving lens in world space.
+  brokenTrail(t,c,stroke,m);
+  for(let i=0;i<INTRO_STAMPS.length;i++)footprint(i,t,c,stroke,m,1);
+  for(let i=0;i<FLIGHT_BEATS.length;i++){
+    const time=FLIGHT_BEATS[i], z=railAfter(time)+2.22+(i===0?-.75:.34*rand(i+59));
+    const age=t-time;
+    if(age<0||z<c.z-.4)continue;
+    const gain=.43+.42*Math.exp(-age*2.52);
+    footprint(i+12,t,c,stroke,m,1,gain,{time,z});
+  }
+  forestRamp(t,c,stroke,mask,m,true);
+  smallRunner(m,c,stroke,mask,true);
+  inkDust(t,c,(p,w)=>stroke(p,w*ramp(t,11.57,13.46)*.83),m);
+}
+
+export function paintOpening(m, stroke, mask=()=>{}, withEye=false) {
   const t=m.t;
+  if(!withEye&&t>WORLD_JOIN)return continuousForest(m,stroke,mask);
   if(t>12)return continueFlight(m,stroke,mask);
   const fly=introCamera(t,m);
   const c=fly ?? levelHandoff(t,camera(t,m));
