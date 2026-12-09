@@ -597,8 +597,10 @@ function forestRamp(t,c,stroke,mask,m,foldRoof=false){
     // contact so the two roof slopes meet without crossing into an X.
     const tip=center(z)+s*.105, dx=(tip-x)*fold;
     const apex=roof?3.92+.19*Math.sin((b-27)*.47):0;
-    const P=(u,j=0,d=0)=>[x+dx*Math.pow(u,1.10)+(1-fold)*(slope+.21*shock)*u*u+
-      .072*Math.sin(u*8.6+i)*u+j*r*(1-u*.77),mix(h,apex,fold)*u+offset,z+(roll*.43)*u*(1-fold)+d];
+    const P=foldRoof?(u,j=0,d=0)=>[x+dx*Math.pow(u,1.10)+(1-fold)*(slope+.21*shock)*u*u+
+      .072*Math.sin(u*8.6+i)*u+j*r*(1-u*.77),mix(h,apex,fold)*u+offset,z+(roll*.43)*u*(1-fold)+d]
+      :(u,j=0,d=0)=>[x+(slope+.21*shock)*u*u+.083*Math.sin(u*8.6+i)+j*r*(1-u*.77),
+        h*u+offset,z+(roll*.43)*u+d];
     const plot=(p,w)=>worldStroke(p,c,stroke,w*life);
     const faceL=seq(20,u=>P(u,-1,-.027)), faceR=seq(20,u=>P(1-u,1,-.014));
     mask(faceL.concat(faceR).map(p=>project(c,...p)),.93*life);
