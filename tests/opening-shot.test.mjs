@@ -120,3 +120,18 @@ test('the forest study keeps a continuous low camera at 12 and pulls back during
   assert.ok(roofCamera(26.5,f).z<roofCamera(24.06,f).z-4);
   assert.ok(roofCamera(29.8,f).z<roofCamera(26.5,f).z);
 });
+
+test('the pullback stops drifting sideways and the gable maps its three edges to a single closed contour',async()=>{
+  const { roofCamera, triangularRay }=await import('../src/opening-shot.js');
+  const f={kick:.6,side:.24,snap:.3};
+  const a=roofCamera(26.5,f), b=roofCamera(29.5,f);
+  assert.equal(a.x,b.x);
+  assert.equal(a.yaw,b.yaw);
+  assert.equal(a.bank,b.bank);
+  assert.ok(b.z<a.z);
+  const a0=[.5,.2], b0=[.8,.7], c0=[.2,.7];
+  const [x,y]=triangularRay([a0,b0,c0],-Math.PI/2);
+  assert.ok(Math.abs(x-.5)<1e-10 && Math.abs(y-.2)<1e-10);
+  const right=triangularRay([a0,b0,c0],0);
+  assert.ok(right[0]>.6 && right[0]<.8);
+});

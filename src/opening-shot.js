@@ -1,4 +1,5 @@
 import { eye } from './semantic.js';
+import { eye as pagesEye } from './pages-eye.js';
 // One continuous flight from footprints to the circular tunnel. Every object is drawn at
 // absolute song time so the story markers never change camera or geometry.
 const TAU = 2 * Math.PI;
@@ -570,7 +571,7 @@ export function continuationCamera(t,f) {
 }
 
 const CLOSE=(z,c)=>ramp(z-c.z,-.92,-.42);
-function forestRamp(t,c,stroke,mask,m,foldRoof=false){
+function forestRamp(t,c,stroke,mask,m,foldRoof=false,roofVeil=1){
   const blend=ramp(t,foldRoof?11.57:12,13.46);
   const alpha=(z)=>CLOSE(z,c)*blend/(1+.044*Math.max(0,z-c.z));
   const objects=[];
@@ -586,7 +587,7 @@ function forestRamp(t,c,stroke,mask,m,foldRoof=false){
   }
   objects.sort((a,b)=>b.z-a.z);
   for(const {i,z,x,s,cue,roof,b} of objects){
-    const rise=ramp(t,cue-.29,cue+.095), life=alpha(z)*rise;
+    const rise=ramp(t,cue-.29,cue+.095), life=alpha(z)*rise*(roof?roofVeil:1);
     if(life<.001)continue;
     const h=roof?6.74+.37*rand(i+260):3.12+rand(i+260)*3.59, offset=(1-rise)**2*5.45, r=.10+.21*rand(i+858),
       slope=s*(.17+.5*rand(i+768)), roll=.56*Math.sin(z*.79);
@@ -596,7 +597,7 @@ function forestRamp(t,c,stroke,mask,m,foldRoof=false){
     // Rotate each anchored trunk towards the same ridge, tapering before
     // contact so the two roof slopes meet without crossing into an X.
     const tip=center(z)+s*.105, dx=(tip-x)*fold;
-    const apex=roof?3.92+.19*Math.sin((b-27)*.47):0;
+    const apex=roof?5.36+.19*Math.sin((b-27)*.47):0;
     const P=foldRoof?(u,j=0,d=0)=>[x+dx*Math.pow(u,1.10)+(1-fold)*(slope+.21*shock)*u*u+
       .072*Math.sin(u*8.6+i)*u+j*r*(1-u*.77),mix(h,apex,fold)*u+offset,z+(roll*.43)*u*(1-fold)+d]
       :(u,j=0,d=0)=>[x+(slope+.21*shock)*u*u+.083*Math.sin(u*8.6+i)+j*r*(1-u*.77),
@@ -840,34 +841,120 @@ export function roofCamera(t,f) {
   const u=pullBack(t), railEnd=railAfter(23.72), coast=smoother(t,26.50,30.60);
   const z=sharedRail(t,base.z);
   return {...base, z:mix(z,railEnd-5.8-1.42*coast,u),
-    x:mix(base.x,center(34.1)+.34+.87*coast,u),
+    x:mix(base.x,center(31.20),u),
     height:mix(base.height,3.54+.43*coast,u),horizon:mix(base.horizon,.439+.026*coast,u),
-    bank:mix(base.bank,.026,u),yaw:mix(base.yaw,-.035,u),
+    bank:mix(base.bank,0,u),yaw:mix(base.yaw,0,u),
     lens:mix(base.lens,1.02,u),follow:1,
     power:mix(base.power,.60*f.kick,ramp(t,10.48,12.46))};
 }
-function continuousForest(m,stroke,mask){
+function continuousForest(m,stroke,mask,withEye){
   const t=m.t,c=roofCamera(t,m);
+  const transition=withEye?smoother(t,27.62,30.32):0;
+  if(transition===1)return ovalEye(m,c,stroke);
+  const plot=(p,w)=>stroke(p,w*(1-transition));
+  const occlude=(p,a)=>mask(p,a*(1-transition));
   // Same seeded ground before, during and after 12 s. No road overlay or
   // second grid. Existing marks go behind the moving lens in world space.
-  brokenTrail(t,c,stroke,m);
-  for(let i=0;i<INTRO_STAMPS.length;i++)footprint(i,t,c,stroke,m,1);
+  brokenTrail(t,c,plot,m);
+  for(let i=0;i<INTRO_STAMPS.length;i++)footprint(i,t,c,plot,m,1);
   for(let i=0;i<FLIGHT_BEATS.length;i++){
     const time=FLIGHT_BEATS[i], z=railAfter(time)+2.22+(i===0?-.75:.34*rand(i+59));
     const age=t-time;
     if(age<0||z<c.z-.4)continue;
     const gain=.43+.42*Math.exp(-age*2.52);
-    footprint(i+12,t,c,stroke,m,1,gain,{time,z});
+    footprint(i+12,t,c,plot,m,1,gain,{time,z});
   }
-  forestRamp(t,c,stroke,mask,m,true);
-  smallRunner(m,c,stroke,mask,true);
-  inkDust(t,c,(p,w)=>stroke(p,w*ramp(t,11.57,13.46)*.83),m);
+  forestRamp(t,c,plot,occlude,m,true,withEye?1-smoother(t,27.14,28.68):1);
+  smallRunner(m,c,plot,occlude,m,true);
+  inkDust(t,c,(p,w)=>plot(p,w*ramp(t,11.57,13.46)*.83),m);
+  if(withEye)ovalEye(m,c,stroke);
 }
+
+const cross2=([x,y],[a,b])=>x*b-y*a;
+const sub2=([x,y],[a,b])=>[x-a,y-b];
+function roofTriangle(r,c) {
+  const z=31.20+2.42*r;
+  const x=center(z), width=5.0+.12*r;
+  const floor=.08+.21*r, top=5.36+.13*r;
+  return [
+    project(c,x,floor+(top-floor),z),
+    project(c,x+width,floor,z),
+    project(c,x-width,floor,z)
+  ];
+}
+// Rays intersect the actual gable, giving every old outer-eye vertex an
+// ordered partner, so the three corners round out instead of dissolving.
+export function triangularRay(vertices,theta) {
+  const p=vertices.reduce(([x,y],[a,b])=>[x+a/3,y+b/3],[0,0]);
+  const d=[Math.cos(theta),Math.sin(theta)];
+  let nearest=Infinity;
+  for(let i=0;i<3;i++){
+    const a=vertices[i], b=vertices[(i+1)%3], e=sub2(b,a), den=cross2(d,e);
+    if(Math.abs(den)<1e-8)continue;
+    const q=cross2(sub2(a,p),e)/den,u=cross2(sub2(a,p),d)/den;
+    if(q>0&&u>=-1e-6&&u<=1+1e-6)nearest=Math.min(nearest,q);
+  }
+  return nearest===Infinity?p:[p[0]+nearest*d[0],p[1]+nearest*d[1]];
+}
+
+function ovalEye(m,c,stroke){
+  const t=m.t;
+  if(t<26.62)return;
+  const transfer=smoother(t,27.62,30.32), light=ramp(t,26.62,27.76);
+  const lids=ramp(t,28.96,30.22), iris=ramp(t,29.24,30.32);
+  const pose=eyePose(m), {phase,spin}=pose, pass=1-ramp(t,36.46,37.46);
+  const balance=1-spin;
+  // Same source geometry and white-ink perturbation as the deployed eb06d5e
+  // Pages demo. Feed the local track's three frequency measures to it.
+  const bass=.58+.35*m.kick, mid=.51+.44*m.mid, treble=.53+.44*m.hat;
+  const lines=pagesEye(phase,{bass,portalFocus:t>=35.14});
+  const zoom=mix(1.105,1.0,spin)*Math.exp(spin*2.82);
+  const roll=(.048*Math.sin(t*.82)+.027*m.side)*balance+.31*spin;
+  const co=Math.cos(roll), si=Math.sin(roll);
+  const px=pose.ix, py=pose.iy;
+  const deform=(p,i,j,part)=>{
+    let [x,y]=p;
+    if(part==='iris'&&spin>0){
+      const vx=x-px,vy=y-py,twist=spin*4.65*Math.exp(-Math.hypot(vx,vy)*5.7);
+      const cs=Math.cos(twist),sn=Math.sin(twist);
+      x=px+vx*cs-vy*sn;y=py+vx*sn+vy*cs;
+    }
+    const a=(x-.5-(px-.5)*spin)*zoom, b=(y-.5-(py-.5)*spin)*zoom;
+    const wave=i*.9+j*.085+t*.8;
+    const dx=Math.sin(wave)*(mid*.018+bass*.008);
+    const dy=Math.cos(wave*1.8)*treble*.016;
+    const shape=part==='iris'?4/3:1.13;
+    return [pose.cx+co*a-si*b+dx,pose.cy+(si*a+co*b+dy)*shape];
+  };
+  if(pass>.001){
+    const border=lines.length-24;
+    for(let i=0;i<lines.length;i++){
+      const side=i<24?'lid':i>=border?'rim':'iris';
+      const hue=.35+.6*(i%7)/6;
+      const w=hue*(.80+.42*bass)*(side==='iris'?.98:side==='lid'?.93:.88);
+      if(side==='rim'){
+        const tri=roofTriangle((i-border)/23,c);
+        const points=lines[i].map((p,j)=>{
+          const to=deform(p,i,j,'rim');
+          if(transfer===1)return to;
+          const from=triangularRay(tri,degree(j/120));
+          return lp(from,to,transfer);
+        });
+        stroke(points,w*light*pass*(.54+.46*transfer));
+      }else{
+        const open=side==='lid'?lids:iris;
+        if(open>.001)stroke(lines[i].map((p,j)=>deform(p,i,j,side)),w*open*pass);
+      }
+    }
+  }
+  // Same center, gain, radius, depth and timing as the accepted tunnel.
+  ringTunnel(m,stroke,pose);
+}
+
 
 export function paintOpening(m, stroke, mask=()=>{}, withEye=false) {
   const t=m.t;
-  if(!withEye&&t>WORLD_JOIN)return continuousForest(m,stroke,mask);
-  if(t>12)return continueFlight(m,stroke,mask);
+  if(t>WORLD_JOIN)return continuousForest(m,stroke,mask,withEye);
   const fly=introCamera(t,m);
   const c=fly ?? levelHandoff(t,camera(t,m));
   if(fly){
