@@ -32,19 +32,17 @@ The offline exporter and browser use the same score, cuts and stroke renderer. R
 node scripts/score.mjs "Shatter the Silence (1).mp3" film/shatter-score.json
 ```
 
-### Opening study (0:00–0:30)
+### Opening study (0:00–0:42)
 
-The experimental opening shares one perspective world across the footprint, landing and
-falling-tree cues. The footprint cue sheet plays three spaced strikes and three sixteenth-like
-attacks, twice. The first twelve seconds fly low over an already formed, broken trail. Camera travel and
-local footprint bursts follow guitar and drum attacks; the original forest take resumes at 0:12.
-Close trees strike the ground on the same spaced-then-burst rhythm. Distant trees rise
-through the horizon. Beat-driven dust and split bark share the same world as the camera.
-The runner is articulated line art, with a folded hood, a deforming coat and visible boot treads.
-This is an opt-in render; it does not replace the full-film edit.
+The first twelve seconds fly low over the existing trail. Trees strike and bend
+on accents from the bundled recording, and a small runner recedes into the forest.
+The woodgrain fibers fold into a half-circle and then become the contours of the
+original procedural eye. Two score-locked blinks lead into a twisting pupil
+and a tunnel of circular rings. This is an opt-in render; it does not replace the full-film edit.
 
 ```sh
-BD_COMPACT=1 node scripts/render-film.mjs opening.mp4 --opening
+BD_COMPACT=1 BD_RATE=760k BD_BUFFER=940k node scripts/render-film.mjs opening-eye.mp4 --forest-eye
+BD_COMPACT=1 node scripts/render-film.mjs opening-30s.mp4 --opening
 ```
 
 ## Run

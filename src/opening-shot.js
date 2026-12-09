@@ -1,5 +1,5 @@
-import { GLYPHS } from './forest-glyphs.js';
-// One continuous flight for the first 30 seconds. Every object is drawn at
+import { eye } from './semantic.js';
+// One continuous flight from footprints to the circular tunnel. Every object is drawn at
 // absolute song time so the story markers never change camera or geometry.
 const TAU = 2 * Math.PI;
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -11,15 +11,20 @@ const seq = (n, fn) => Array.from({length:n+1}, (_,i)=>fn(i/n,i));
 const ramp = (t,a,b) => ease((t-a)/(b-a));
 const LAND = 12.54, ENTER = 12.06, FALL = 24.06;
 export const OPENING_END = 30;
+export const FOREST_EYE_END = 41.76;
 const HALF_ROAD = 1.58;
 export const openingTitles = {
   opening: 'Следы и тропа',
-  'opening-land': 'Лес и название',
-  'opening-fall': 'Под корнями',
+  'opening-land': 'Лес',
+  'opening-fall': 'Лес ложится полукругом',
+  'opening-eye':'Глаз',
+  'opening-pupil':'Сквозь зрачок',
 };
 export const openingIds = new Set(Object.keys(openingTitles));
-export function openingCuts() {
-  return [[0,'opening'],[ENTER,'opening-land'],[FALL,'opening-fall']].map(([time,id])=>({time,id,zoom:1,x:.5,y:.5}));
+export function openingCuts(withEye=false) {
+  const cues=[[0,'opening'],[ENTER,'opening-land'],[FALL,'opening-fall']];
+  if(withEye)cues.push([29.26,'opening-eye'],[36.94,'opening-pupil']);
+  return cues.map(([time,id])=>({time,id,zoom:1,x:.5,y:.5}));
 }
 
 const center = (z) => .45*Math.sin(z*.145)-.9*Math.sin(z*.057);
@@ -549,98 +554,7 @@ export function continuationCamera(t,f) {
     lens:1+blend*(.072+.035*f.kick+.10*glide+.17*dip), follow:1, power:blend*f.kick};
 }
 
-const STONES = [
- {z:10.15, x:-.13, tilt:-.15, y:2.36, height:.76, width:5.72, split:['SHATTER THE','SILENCE'], hits:[14.82,15.12], depth:.56, seed:19},
- {z:21.85, x:.17, tilt:.21, y:2.28, height:.66, width:4.65, split:['OPENAI DOTS'], hits:[19.54,20.22], depth:.52, seed:71},
- {z:33.35, x:.16, tilt:-.27, y:2.31, height:.80, width:3.64, split:['SUNO'], hits:[23.50,24.06], depth:.67, seed:101},
-];
 const CLOSE=(z,c)=>ramp(z-c.z,-.92,-.42);
-function engrave(m,c,stroke,mask,stone){
-  const t=m.t, {z, x, y, tilt, hits, depth, width, height, split, seed}=stone;
-  const emerge=ramp(t,hits[0]-.49,hits[0]+.22), fall=(1-emerge)**2*2.7;
-  const light=emerge*CLOSE(z,c);
-  if(light<.001 || z<c.z-.73)return;
-  const bounce=t<hits[0]?0:Math.sin((t-hits[0])*23)*Math.exp(-(t-hits[0])*6)*.14;
-  const wx=center(z)+x, wy=y+fall+bounce;
-  const bark=(a,b,d)=>[wx+a,wy+b,z+d+(a*tilt)]; 
-  const pen=(p,w)=>worldStroke(p.map(q=>bark(...q)),c,stroke,w*light);
-  const shadow=(p,w)=>mask(p.map(q=>project(c,...bark(...q))),w*light);
-  const W=width/2, bottom=split.length>1?-.82:-.26, top=split.length>1?1.27:.89;
-  // Suspended split timber, ragged rather than a rectangular graphic overlay.
-  const contour=seq(40,(u,i)=>[(u*2-1)*W,top+.10*Math.sin(u*19)+.066*(rand(i+seed)-.5),0]);
-  const underside=seq(41,(u,i)=>[mix(W,-W,u),bottom+.093*Math.sin(u*14)+.11*(rand(i+seed+8)-.5),0]);
-  const face=[...contour,[W+.16,bottom+.28,0],...underside,[-W-.16,top-.24,0],contour[0]];
-  const jitter=seq(32,(u,i)=>[mix(-W,W,u),top*.96+.066*(rand(i+seed+5)-.5)+.1*Math.sin(u*13),depth]);
-  shadow(jitter.concat(contour.toReversed()),.96);
-  pen(jitter,.73);pen([jitter[0],contour[0]],.60);pen([jitter.at(-1),contour.at(-1)],.65);
-  shadow(face,.99); pen(face,1.04);
-  for(let i=0;i<32;i++){
-    const u=rand(i*17+seed), a=mix(-W,W,u), len=mix(.16,1.1,rand(i+seed));
-    const b=(i%2===0?top-.07:bottom+.09)+(rand(i+24)-.5)*.11;
-    pen(seq(12,q=>[Math.min(W,a+len*q),b+.028*Math.sin((a+len*q)*10+i),-.013]),.23+.40*rand(i+42));
-  }
-  for(const s of [-1,1]) {
-    const lod=1-ramp(z-c.z,19,32);
-    for(let i=0;i<9;i++){
-      const n=(rand(i+seed)-.5), h=.65+1.73*rand(i+31);
-      pen(seq(16,u=>[s*(W-.15+u*(.32+h*.40)+n*.16),top-.10+u*h+.13*Math.sin(u*5+i),depth*.44+u*.88]),lod*(.38+.37*rand(i+91)));
-      if(i%2===0)pen(seq(12,u=>[s*(W-.16+u*.25+n*.16),bottom+.19-(.31+h*.56)*u,depth*.13+u*.65]),lod*.39);
-    }
-    pen(seq(20,u=>[s*(W-.025+.81*u),bottom+.25-2.65*u,depth*.56+u*.94]),.85);
-  }
-  let y0=split.length>1?.34:.02;
-  for(let row=0;row<split.length;row++){
-    const word=split[row], gap=.105;
-    const advance=Array.from(word,ch=>GLYPHS[ch][0]+gap);
-    const total=advance.reduce((a,b)=>a+b,0)-gap;
-    const size=Math.min(height,(width-.53)/total), span=total*size;
-    let left=-span*.5;
-    for(let i=0;i<word.length;i++){
-      const ch=word[i], letter=GLYPHS[ch], r=rand(i+row+seed);
-      const time=hits[1]+.28*(i/word.length)+row*.13;
-      const age=t-time, ink=ramp(t,time-.14,time+.17);
-      const punch=(age>=0?Math.exp(-age*8):0)*.44;
-      const get=(p,d)=>[left+size*p[0]+d*(.08+r*.12),y0+size*p[1]-d*.075,
-        -.033-depth*d+(1-ink)**2*(.49+.18*r)];
-      const line=(p,w)=>pen(p,w*ink*(1+.25*punch));
-      if(ink>.001 && age>.04 && z-c.z<9)for(let k=1;k<11;k++){
-        // Fine hatch on the raised front, using even-odd intervals so the
-        // counters of O, A and R remain empty at every viewing angle.
-        const gy=k/11+.012*rand(i+k+seed), crosses=[];
-        for(const ring of letter[1])for(let n=1;n<ring.length;n++){
-          const [a,b]=ring[n-1], [c,d]=ring[n];
-          if((b>gy)!==(d>gy))crosses.push(a+(c-a)*(gy-b)/(d-b));
-        }
-        crosses.sort((a,b)=>a-b);
-        for(let n=1;n<crosses.length;n+=2){
-          const a=crosses[n-1]+.012, b=crosses[n]-.012;
-          if(b>a)line([get([a,gy],1.008),get([mix(a,b,.72+.24*rand(i+k)),gy],1.008)],.15+.12*m.mid);
-        }
-      }
-      if(ink>.001)for(const ring of letter[1]){
-        const outline=ring.map(p=>get(p,1)), rear=ring.map(p=>get(p,0));
-        line(rear,.22+.10*m.mid);
-        for(let i=1;i<outline.length;i++){
-          const a=outline[i-1], b=outline[i];
-          if (Math.hypot(a[0]-b[0],a[1]-b[1])>.024 && i%4===0){
-            line([outline[i],rear[i]],.43);
-          }
-        }
-        line(outline,1.28+.32*punch);
-      }
-      left+=advance[i]*size;
-    }
-    y0-=.78;
-  }
-  for(let j=0;j<20;j++){
-    const age=t-hits[0];
-    if(age<0||age>.48)continue;
-    const k=rand(j+seed), s=j%2===0?-1:1, a=age/.48;
-    const u=s*(W*.55+.70*k+a*(.23+.63*k)), v=bottom+(k-.6)-(a*a*.76);
-    pen([[u,v,-a*.31],[u+s*(.04+k*.09),v+.043,-a*.39]],(1-a)*.85);
-  }
-}
-
 function forestRamp(t,c,stroke,mask,m){
   const blend=ramp(t,12,13.46);
   const alpha=(z)=>CLOSE(z,c)*blend/(1+.044*Math.max(0,z-c.z));
@@ -653,10 +567,8 @@ function forestRamp(t,c,stroke,mask,m){
     const cue=FLIGHT_BEATS[Math.min(FLIGHT_BEATS.length-1,Math.floor(b*.53))];
     objects.push({i,z,x,s,cue});
   }
-  for(const item of STONES)objects.push({...item,stone:item});
   objects.sort((a,b)=>b.z-a.z);
-  for(const {i,z,x,s,cue,stone} of objects){
-    if(stone){engrave(m,c,stroke,mask,stone);continue;}
+  for(const {i,z,x,s,cue} of objects){
     const rise=ramp(t,cue-.29,cue+.095), life=alpha(z)*rise;
     if(life<.001)continue;
     const h=3.12+rand(i+260)*3.59, offset=(1-rise)**2*5.45, r=.10+.21*rand(i+858),
@@ -690,74 +602,207 @@ function forestRamp(t,c,stroke,mask,m){
   }
 }
 
-function tippingRoot(t,c,stroke,mask,m){
-  // The tree is first a distant arch, then swings over the same path on the
-  // accent. The camera goes under its tip instead of swapping scenes.
-  const life=ramp(t,21.86,23.50), drop=ramp(t,23.50,24.66);
-  const rootZ=28.65;
-  if(!life||rootZ-c.z<-.74)return;
-  const base=center(rootZ)-3.60, angle=.21+drop*1.22;
-  const P=(u,v=0,w=0)=>[base+6.6*Math.sin(angle)*u+v*.34*(1-u*.77),
-    .15+6.6*Math.cos(angle)*u+.27*Math.sin(u*3.1)+v*.15,rootZ+u*.76+w];
-  const plot=(p,w)=>worldStroke(p,c,stroke,w*life*CLOSE(rootZ,c));
-  const barkA=seq(26,u=>P(u,-1,-.12)), barkB=seq(26,u=>P(1-u,1,-.09));
-  mask(barkA.concat(barkB).map(p=>project(c,...p)),.85*life*CLOSE(rootZ,c));
-  plot(barkA,1.02); plot(barkB,1.04);
-  for(let k=0;k<11;k++)plot(seq(30,u=>P(u,k*.20-1,-.15+Math.sin(k*1.6)*.035)),.36+.44*rand(k+5));
-  for(let i=0;i<12;i++){
-    const p=P(.25+i/17), reach=.52+rand(i*4+77)*1.32, s=i%2===0?-1:1;
-    const q=[p[0]+reach*.38,p[1]+s*reach*.21,p[2]+s*reach*.42];
-    plot([p,q,[q[0]+reach*.62,q[1]+s*reach*.34,q[2]+s*.49]],.62);
+const FALL_CUES=[24.06,24.24,24.46,24.66,25.22,25.98,26.56,27.22,27.44,27.62];
+export const EYE_CUES=Object.freeze({fall:24.06, lift:27.62, eye:29.26, blinkA:30.70, blinkB:33.78, spin:35.14, cross:36.94});
+const smoother=(t,a,b)=>{
+  const u=clamp((t-a)/(b-a));
+  return u*u*u*(10+u*(-15+6*u));
+};
+const lp=([a,b],[c,d],u)=>[mix(a,c,u),mix(b,d,u)];
+const degree=(r)=>r*TAU;
+function smallRunner(m,c,stroke,mask){
+  const t=m.t, visible=ramp(t,15.10,16.98)*(1-ramp(t,25.98,27.30));
+  if(!visible)return;
+  // A small figure stays rooted in the original world's trail. No new camera.
+  const z=railAfter(t)+mix(4.5,15.2,ramp(t,17.90,27.44));
+  const x=center(z)+.16*Math.sin(t*1.10);
+  const gait=t*8.15, v=Math.sin(gait), w=Math.cos(gait);
+  const up=.065*Math.abs(w);
+  const X=(u,y,o=0)=>[x+u,y+up,z+o];
+  const draw=(pts,g)=>worldStroke(pts.map(p=>X(...p)),c,stroke,g*visible);
+  const hood=[[-.135,1.58],[-.166,1.71],[-.085,1.91],[.012,1.95],[.144,1.81],[.167,1.65],[.070,1.58],[-.135,1.58]];
+  const shirt=[[-.135,1.55],[-.265,1.49],[-.243,1.24],[-.27-v*.05,.92],[-.44-v*.13,.68,-.28],[-.15,.78,-.31],[.018,.70,-.34],[.24+v*.08,.84,-.32],[.36+v*.085,.74,-.31],[.24,1.13],[.225,1.47],[.13,1.58],[-.135,1.55]];
+  for(const dir of [-1,1]){
+    const pace=v*dir, heel=Math.max(0,pace)*.32;
+    const h=[dir*.11,.89,.05], knee=[dir*.125,.53+heel*.52,.24*pace], boot=[dir*.14,.065+heel,.48*pace];
+    draw([h,knee,boot,[boot[0]+dir*.06,boot[1]+.034,boot[2]+.12]],.90);
+    draw([h,[knee[0]+dir*.049,knee[1]+.012,knee[2]],[boot[0]+dir*.056,boot[1],boot[2]],[boot[0],boot[1],boot[2]]],.63);
+    draw([[dir*.19,1.51],[dir*.33,1.14,pace*.19],[dir*.24,1.06,pace*.29]],.68);
   }
-  if(t>=24.06&&t<24.75)stampImpact(446,t-24.06,base+3.1,rootZ,c,stroke,m,.89);
+  for(const p of [hood,shirt]){
+    mask(p.map(q=>project(c,...X(...q))),.93*visible);
+    draw(p,1.16);
+  }
+  draw([shirt[1],[-.02,1.37,-.08],shirt[6]],.53);
+  draw([shirt[9],[.051,1.11,-.16],shirt[5]],.52);
+  draw([hood[0],[.005,1.66,-.08],hood[5]],.68);
 }
-function rootsAhead(t,c,stroke,mask,m){
-  const z=53.0, life=ramp(t,25.22,27.62), x=center(z), split=ramp(t,27.22,29.88);
-  if(life<=0)return;
-  for(const s of [-1,1]){
-    const twist=.41*s + .22*m.kick*s;
-    const P=(u,l=0,d=0)=>{
-      const span=.69+u*(1.12+split*.73)-u*u*(2.89+split*.94);
-      return [x+s*span+l*.48*(.84+.16*Math.sin(u*11)),.06+u*(5.78+.54*split),
-        z+d+twist*Math.sin(u*5.1)];
+
+function eyeTime(t){
+  // Re-time the original blink curve, without replacing it. The two
+  // closures fall on audio attacks, not a regular free-running timer.
+  const a=EYE_CUES.blinkA,b=EYE_CUES.blinkB;
+  const near=t<(a+b)/2?a:b;
+  const time=t-near;
+  // Ease past the closure so even the phone preview shows it clearly.
+  return (t-a-Math.sign(time)*.064*Math.exp(-Math.abs(time)*4)*ramp(Math.abs(time),0,.070))*4.7/(b-a);
+}
+const pupilWorld=(look)=>[.5+.065*Math.sin(look*.83),.5+.025*Math.sin(look*1.3)];
+export function eyePose(m){
+  const {t}=m, phase=eyeTime(t), spin=smoother(t,EYE_CUES.spin,EYE_CUES.cross);
+  const move=smoother(t,27.82,32.72), returnCenter=smoother(t,32.72,35.14);
+  const cx=.5+mix(-.105,.075,move)*(1-returnCenter);
+  const cy=.505+.015*Math.sin((t-29)*1.3)*(1-spin);
+  const z=(.86+.018*m.kick)*Math.exp(spin*2.82);
+  const roll=(1-spin)*.064*Math.sin((t-29)*1.30)+spin*.31;
+  const [ix,iy]=pupilWorld(phase);
+  const co=Math.cos(roll), si=Math.sin(roll);
+  const map=([x,y])=>{
+    const a=(x-.50-(ix-.5)*spin)*z;
+    const b=(y-.50-(iy-.5)*spin)*z;
+    return [cx+co*a-si*b,cy+(si*a+co*b)*4/3];
+  };
+  return {phase,spin,map,cx,cy,ix,iy};
+}
+function ringTunnel(m,stroke,pose){
+  const t=m.t, first=36.46, alpha=ramp(t,first,37.46);
+  if(!alpha)return;
+  const travel=.53*(t-first)+.092*Math.sin((t-first)*2.12);
+  const cx=.5+.041*Math.sin((t-36.94)*1.37)*alpha, cy=.505+.065*Math.sin((t-36.94)*.85)*alpha;
+  const rich=1-ramp(t,40.90,41.76)*.39;
+  const grain=(i,j)=>rand(i*49+j*71+18);
+  for(let i=0;i<27;i++){
+    const u=frac(i/27-travel), r=.033*Math.exp(3.13*u)*(1+.047*m.kick)*1.22;
+    const centerX=cx+(pose.cx-cx)*(1-alpha), centerY=cy+(pose.cy-cy)*(1-alpha);
+    const y0=centerY+(1-u)*.040*Math.sin(5.5*u+t*2.12);
+    const x0=centerX+(1-u)*.043*Math.cos(4.5*u+t*1.57);
+    const opacity=(Math.sin(u*Math.PI)**1.39)*alpha*rich*(.47+.40*m.kick)*(.72+.28*Math.sin(u*19+t*1.2)**2);
+    for(let k=0;k<(i%3===0?3:2);k++){
+      const radius=r+k*.0037;
+      stroke(seq(96,v=>{
+        const angle=degree(v);
+        return [x0+radius*Math.cos(angle),y0+radius*4/3*Math.sin(angle)];
+      }),opacity*(k===0?1:k===1?.59:.32));
+    }
+    for(let j=0;j<7;j++){
+      const a=degree(j/7+.012*i)+travel*1.75, b=radiusTick(r,grain(i,j),m.hat);
+      stroke([[x0+r*Math.cos(a),y0+r*4/3*Math.sin(a)],[x0+b*Math.cos(a+.02),y0+b*4/3*Math.sin(a+.02)]],
+        opacity*.55);
+    }
+  }
+  for(let i=0;i<26;i++){
+    const theta=rand(i+194)*TAU+travel*.87, u=frac(rand(i*13+1)-travel*.32), r=.045+.73*u*u;
+    const d=.02+.17*u*(.39+.61*m.hat);
+    stroke([[cx+Math.cos(theta)*r,cy+Math.sin(theta)*r*4/3],[cx+Math.cos(theta)*(r+d),cy+Math.sin(theta)*(r+d)*4/3]],
+       alpha*(.12+.40*m.snap)*Math.sin(Math.PI*u));
+  }
+}
+function radiusTick(r,n,hit){return r+.005+r*(.03+.09*n+.06*hit);}
+
+function forestEye(m,c,stroke){
+  const t=m.t;
+  if(t<22.02)return;
+  const pose=eyePose(m), {spin,phase,map}=pose;
+  const reveal=ramp(t,27.90,29.52), canopy=ramp(t,22.02,23.5);
+  const pull=smoother(t,27.62,30.12);
+  const pass=1-ramp(t,36.46,37.46);
+  const f={bass:m.energy*.67,kick:m.kick*.57,drop:m.snap*.13,portalFocus:t>=34.90};
+  const geometry=eye(phase,f);
+  // Individual woodgrain fibers get stable identities. Each one follows
+  // its tree while it falls, and becomes that exact lid contour on the rise.
+  if(pull<1)for(let k=0;k<24;k++){
+    const layer=k>>1, inward=k%2===0?-1:1;
+    const s=layer<6?-1:1, j=layer%6;
+    const cue=FALL_CUES[(layer*3+(k%2))%FALL_CUES.length];
+    const collapse=smoother(t,cue-.11,cue+.63);
+    const z=36.7+(layer%6)*1.37+(k%2)*.49+(s===-1?1.26:0);
+    const bx=center(z)+s*(3.32+j*.72+.49*rand(k+209));
+    const h=5.1+j*.235+.60*rand(k+198);
+    const ucurve=(u)=>{
+      const bend=(1-Math.cos(u*Math.PI*.5));
+      const qx=bx+(-s*h*.32*collapse+bend*s*.26)*u;
+      const qy=.10+h*(1-collapse*.81)*u+.085*Math.sin(u*11+k);
+      const qz=z+1.29*collapse*u;
+      const [x0,y0]=project(c.z>qz+1?{...c,z:qz+1}:c,qx,qy,qz);
+      // The trees bow into a legible half-circle before they lift. Root
+      // ends stay on the ground until their individual attack.
+      const th=(.16+.68*(k+.5)/24)*Math.PI;
+      const arcX=.49+.47*Math.cos(th)*(1-.32*u);
+      const arcY=.67-.40*Math.sin(th)*u+.023*Math.sin(u*9+k*.38);
+      const arch=ramp(t,24.06,27.44)*collapse;
+      return [mix(x0,arcX,arch),mix(y0,arcY,arch)];
     };
-    const f=seq(28,u=>P(u,-1)), b=seq(28,u=>P(1-u,1,-.12));
-    const pen=(p,w)=>worldStroke(p,c,stroke,w*life);
-    mask(f.concat(b).map(p=>project(c,...p)),.97*life);
-    pen(f,1.10);pen(b,1.10);
-    for(let j=0;j<16;j++){
-      const n=(j-7.5)/8;
-      pen(seq(28,u=>P(u,n+.065*Math.sin(u*20+j),-.085-.08*rand(j))),.27+.38*rand(j+87));
+    const source=seq(100,ucurve);
+    const to=geometry[k].map(map);
+    const life=canopy*(.52+.32*rand(k+76));
+    const lookWeight=k%2===0?1.18:.97;
+    // Right-side logs point toward the center before unfolding the same
+    // left-to-right lid parameter; reversal avoids a knot halfway over.
+    const orient=s===-1?source:source.toReversed();
+    stroke(orient.map((p,i)=>lp(p,to[i],pull)),mix(life,lookWeight,pull)*pass);
+    for(let j=0;j<5;j++){
+      const offset=(j-2.1)*.0046;
+      stroke(orient.map((p,i)=>lp([p[0]+offset,p[1]+offset*.73],to[i],pull)),
+        life*(.16+rand(j+k*19)*.26)*(1-pull));
     }
-    for(let j=0;j<6;j++){
-      const u=.13+.072*j, p=P(u,s*.8), len=.52+.84*rand(j+17);
-      pen([p,[p[0]+s*len*.60,p[1]-.29,p[2]-.42],[p[0]+s*len,p[1]*.58,p[2]-.92]],.69);
+    for(let b=0;b<5;b++){
+      const u=.42+b*.104, v=u+.033+.04*rand(k+b*12);
+      const p=ucurve(u), q=ucurve(v);
+      const side=(k+b)%2===0?1:-1, reach=(.043+rand(k*4+b+91)*.078)*(1+collapse*.13);
+      const base=to[Math.floor((s===-1?u:1-u)*100)], tip=[base[0]+side*.023,base[1]+inward*.040];
+      stroke([lp(p,base,pull),lp(q,[base[0]+side*.008,base[1]+inward*.012],pull),
+        lp([q[0]+side*reach,q[1]-.061-.05*rand(k+b)],tip,pull)],life*(.7-pull*.61));
     }
   }
-  for(const [i,hit] of [27.22,27.44,27.62,28.58,29.26].entries()){
-    const age=t-hit;
-    if(age>=0&&age<.47)stampImpact(555+i,age,x+(i%2===0?.85:-.85),z-.23,c,stroke,m,life*.81);
+  const chips=ramp(t,24.06,25.22)*(1-ramp(t,27.62,30.70));
+  if(chips>0)for(let i=0;i<36;i++){
+    const u=frac(rand(i*11+57)+t*(.26+rand(i+19)*.4));
+    const a=rand(i*17+2)*TAU+.41*Math.sin(t*.85);
+    const r=(.17+.28*rand(i*19))*(.48+u*.88);
+    const x=mix(.50,pose.cx,pull)+r*Math.cos(a), y=mix(.56,pose.cy,pull)+r*.53*Math.sin(a)-.070*u;
+    const d=.002+.011*m.hat+.004*rand(i+5), w=.19+.65*m.snap;
+    stroke([[x,y],[x+d*Math.cos(a),y+d*Math.sin(a)]],chips*w*Math.sin(Math.PI*u));
   }
+  for(const [i,l] of geometry.entries()){
+    if(i<24&&pull<1)continue;
+    const outer=i>=geometry.length-24;
+    const opacity=(i<24?(i%2===0?1.18:.97):outer?.23+.17*m.mid:.53+.18*m.hat)*(i<24?1:reveal)*pass;
+    if(opacity<.003)continue;
+    const line=l.map(p=>{
+      if(i<24||outer||spin<=.001)return map(p);
+      const dx=p[0]-pose.ix, dy=p[1]-pose.iy, r=Math.hypot(dx,dy);
+      const twist=spin*4.65*Math.exp(-r*5.7), cs=Math.cos(twist), sn=Math.sin(twist);
+      return map([pose.ix+dx*cs-dy*sn,pose.iy+dx*sn+dy*cs]);
+    });
+    stroke(line,opacity);
+  }
+  ringTunnel(m,stroke,pose);
 }
+
+
 function continueFlight(m,stroke,mask){
   const t=m.t, c=continuationCamera(t,m), flow=ramp(t,12,13.77);
+  const scene=1-ramp(t,27.44,30.12);
+  const landStroke=(p,w)=>stroke(p,w*scene);
+  const landMask=(p,w)=>mask(p,w*scene);
+  if(t>30.12)return forestEye(m,c,stroke);
   // The last frame of the approved intro projects this same road and the same
   // twelve prints with the same lens. No image dissolve or camera replacement.
   if(flow<1)path(t,c,(p,w)=>stroke(p,w*(1-flow)),m);
-  if(flow>0)brokenTrail(t,{...c,follow:flow},stroke,m);
+  if(flow>0)brokenTrail(t,{...c,follow:flow},landStroke,m);
   const quiet=1-.52*flow;
-  for(let i=0;i<STAMPS.length;i++)footprint(i,t,c,stroke,m,0,quiet);
+  for(let i=0;i<STAMPS.length;i++)footprint(i,t,c,landStroke,m,0,quiet);
   for(let i=0;i<FLIGHT_BEATS.length;i++){
     const time=FLIGHT_BEATS[i], z=railAfter(time)+2.22+(i===0?-.75:.34*rand(i+59));
     const age=t-time;
     if(age<0||z<c.z-.4)continue;
     const gain=flow*(.46+.47*Math.exp(-age*2.62));
-    footprint(i+12,t,c,stroke,m,1,gain,{time,z});
+    footprint(i+12,t,c,landStroke,m,1,gain,{time,z});
   }
-  forestRamp(t,c,stroke,mask,m);
-  tippingRoot(t,c,stroke,mask,m);
-  rootsAhead(t,c,stroke,mask,m);
-  inkDust(t,c,(p,w)=>stroke(p,w*.83*flow),m);
+  forestRamp(t,c,landStroke,landMask,m);
+  smallRunner(m,c,landStroke,landMask);
+  inkDust(t,c,(p,w)=>landStroke(p,w*.83*flow),m);
+  forestEye(m,c,stroke);
 }
 
 

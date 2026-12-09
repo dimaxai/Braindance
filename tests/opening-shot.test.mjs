@@ -78,3 +78,21 @@ test('the continuation camera starts at the same projection, never reverses and 
     for(const beat of group)assert.ok(raw.lanes[0].some(([ms,v])=>ms===Math.round(beat*1000)&&v>=140));
   }
 });
+
+test('the forest-eye preview preserves one renderer through the blink and circular dive',async()=>{
+  const { FOREST_EYE_END, EYE_CUES }=await import('../src/opening-shot.js');
+  const eyeScore=prepareScore({...raw,duration:FOREST_EYE_END});
+  const cues=openingCuts(true);
+  for(const t of Object.values(EYE_CUES))assert.ok(raw.lanes[0].some(([ms,v])=>ms===Math.round(t*1000)&&v>=140));
+  const frame=(t,cuts)=>createHash('sha256')
+    .update(Buffer.from(renderer.frame(new Map(),eyeScore,cuts,t).buffer)).digest('hex');
+  for(const t of [23.9,24.06,26.12,27.44,28.98,29.26,30.70,31.38,33.78,36.46,36.94,40.5]){
+    const f=frame(t,cues);
+    assert.equal(f,frame(t,[cues[0]]));
+    paintOpening({t,kick:.4,energy:.5,snap:.3,hat:.2,mid:.5,side:.1},(p,w)=>{
+      assert.ok(p.flat().every(Number.isFinite));
+      assert.ok(Number.isFinite(w));
+    });
+  }
+  assert.notEqual(frame(30.70,cues),frame(31.10,cues));
+});
