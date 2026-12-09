@@ -32,6 +32,15 @@ The offline exporter and browser use the same score, cuts and stroke renderer. R
 node scripts/score.mjs "Shatter the Silence (1).mp3" film/shatter-score.json
 ```
 
+### Opening study (0:00–0:30)
+
+The experimental opening shares one perspective world across the footprint, landing and
+falling-tree cues. This is an opt-in render; it does not replace the full-film edit.
+
+```sh
+BD_COMPACT=1 node scripts/render-film.mjs opening.mp4 --opening
+```
+
 ## Run
 Open index.html through a static HTTP server (`python -m http.server 8000`) or use `npm install` and `npm run dev`.
 

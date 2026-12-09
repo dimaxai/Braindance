@@ -3,6 +3,7 @@
 import { accents } from './film-score.js';
 import { cutIndex } from './film-cuts.js';
 import { paintLineShot, procedural } from './line-film.js';
+import { openingIds, paintOpening } from './opening-shot.js';
 
 const COLS = 49,
   ROWS = 37,
@@ -316,21 +317,23 @@ export class InkRenderer {
       age = t - shot.time;
     const blend = i > 0 && ['tunnel', 'silence', 'weightlessness', 'vortex'].includes(shot.id) ? 0.32 : 0;
     const mix = blend ? ease(age / blend) : 1;
-    const finish = 1 - ease((t - score.duration + 1.2) / 1.2);
+    const finish = openingIds.has(shot.id) ? 1 : 1 - ease((t - score.duration + 1.2) / 1.2);
     const draw = (s, index, opacity) => {
       const end = cuts[index + 1]?.time ?? score.duration;
       const a = clamp(t - s.time, 0, end - s.time),
         u = clamp(a / Math.max(0.01, end - s.time));
       const sign = index % 2 ? 1 : -1,
         m = { ...f, t, age: a, u, sign };
-      if (procedural.has(s.id)) {
+      if (procedural.has(s.id) || openingIds.has(s.id)) {
         const { width: w, height: h, ink } = this;
         const travel = Math.max(0, score.distanceAt(t) - score.distanceAt(s.time));
-        paintLineShot(s.id, { ...m, travel, gait: travel * .57 + a * 1.24 }, (line, weight) => {
+        const plot = (line, weight) => {
           const power = opacity * weight * clamp(w / 550, .8, 1.7) * 390;
           for (let j = 1; j < line.length; j++)
             segment(ink, w, h, line[j-1][0]*w, line[j-1][1]*h, line[j][0]*w, line[j][1]*h, power);
-        });
+        };
+        if (openingIds.has(s.id)) paintOpening(m, plot);
+        else paintLineShot(s.id, { ...m, travel, gait: travel * .57 + a * 1.24 }, plot);
         return;
       }
       const energetic = ['rupture', 'labyrinth', 'city'].includes(s.id);
