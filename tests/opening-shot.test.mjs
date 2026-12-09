@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { InkRenderer, prepareScore } from '../src/ink.js';
-import { OPENING_END, openingCuts, paintOpening, STAMPS, roadReach, TREE_GROUPS } from '../src/opening-shot.js';
+import { OPENING_END, openingCuts, paintOpening, STAMPS, roadReach, TREE_GROUPS, introCamera } from '../src/opening-shot.js';
 import { makeCuts } from '../src/film-cuts.js';
 
 const raw = JSON.parse(await readFile(new URL('../film/shatter-score.json', import.meta.url)));
@@ -28,21 +28,24 @@ test('landing and fall markers do not cut the shared world',()=>{
   }
   assert.notEqual(hash(23.8),hash(24.8));
 });
-test('marks before six are soles only; road adds long polylines thereafter',()=>{
+test('camera travels from frame one, with visible terrain and a clean handoff before the runner',()=>{
+  const f={kick:.4,snap:.3,hat:.2,mid:.5,side:.1};
   const trace=t=>{
     const paths=[];
-    paintOpening({t,kick:.4,snap:.3,hat:.2,mid:.5},(p,w)=>{
+    paintOpening({t,...f},(p,w)=>{
       assert.ok(p.flat().every(Number.isFinite));
       assert.ok(Number.isFinite(w));
       paths.push(p.length);
     });
     return paths;
   };
-  assert.ok(trace(5.96).length>0);
-  assert.ok(trace(5.96).every(n=>n<90));
-  assert.ok(trace(6.6).some(n=>n>=90));
+  assert.ok(trace(0).length>100);
+  assert.notDeepEqual(trace(.23),trace(0));
+  assert.ok(introCamera(1,f).z-introCamera(0,f).z>3);
+  assert.ok(introCamera(8,f).z>introCamera(6,f).z);
+  assert.equal(introCamera(12,f),null);
+  assert.equal(introCamera(12.06,f),null);
 });
-
 
 test('each motif is three spaced steps then a tight three-hit burst',()=>{
   for(const [a,b,c,d,e,f] of [STAMPS.slice(0,6),STAMPS.slice(6)]){

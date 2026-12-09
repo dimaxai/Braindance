@@ -36,7 +36,8 @@ node scripts/score.mjs "Shatter the Silence (1).mp3" film/shatter-score.json
 
 The experimental opening shares one perspective world across the footprint, landing and
 falling-tree cues. The footprint cue sheet plays three spaced strikes and three sixteenth-like
-attacks, twice. The road reveal advances on selected transients instead of a time ramp.
+attacks, twice. The first twelve seconds fly low over an already formed, broken trail. Camera travel and
+local footprint bursts follow guitar and drum attacks; the original forest take resumes at 0:12.
 Close trees strike the ground on the same spaced-then-burst rhythm. Distant trees rise
 through the horizon. Beat-driven dust and split bark share the same world as the camera.
 The runner is articulated line art, with a folded hood, a deforming coat and visible boot treads.

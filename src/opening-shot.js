@@ -35,9 +35,45 @@ function camera(t, f) {
   return {z, x:(center(z+5)-center(5))*ahead,
     height:2.56-impact+.035*f.kick*ahead, horizon:.345+shudder+.009*ahead};
 }
+const FLY_END = 12;
+const DRIVE_HITS=[.020,...[.205,1.070,1.736,2.597,2.790,2.981,3.851,4.910,5.386,
+  5.675,5.869,6.061],6.442,6.928,7.885,8.748,8.938,9.131,10.196,10.580,11.353];
+function flightRail(t) {
+  return -33*Math.pow(1-clamp(t/FLY_END),1.47);
+}
+function powerAt(t,decay=11){
+  let power=0;
+  for(let i=0;i<DRIVE_HITS.length;i++){
+    const age=t-DRIVE_HITS[i];
+    if(age<0)break;
+    power=Math.max(power,Math.exp(-age*decay)*(i===0?1.18:(i%6===4||i%6===0?1:.73)));
+  }
+  return power;
+}
+export function introCamera(t,f) {
+  const follow=1-ramp(t,10.48,FLY_END);
+  if(follow<=0)return null;
+  const power=powerAt(t), head= Math.exp(-t*3)*.35;
+  const rail=flightRail(t);
+  const x = mix(0,center(rail+.5)+.57*Math.cos(t*1.12+.7)-.14*f.side,follow);
+  return {
+    z:Math.min(0,rail+follow*(.48*power+.31*f.kick)),
+    x,
+    height:mix(2.56,.91+.33*Math.sin(t*.78+.23)**2+.15*power+.13*f.kick,follow),
+    horizon:.345+follow*(.048*Math.sin(t*.72+.66)+.038*power+.015*f.snap),
+    bank:follow*(-.062*Math.sin(t*1.34+.42)+.038*f.side+.019*power*Math.sin(t*17)),
+    yaw:follow*(.068*Math.sin(t*1.14+.66)+.018*f.side),
+    lens:1+follow*(.18+head+.09*power+.075*f.kick),
+    follow,power
+  };
+}
 function project(camera,x,y,z) {
   const d = z-camera.z+3.16;
-  return [.5 + .86*(x-camera.x)/d, camera.horizon + .72*(camera.height-y)/d];
+  const u=.86*(x-camera.x)/d, v=.72*(camera.height-y)/d;
+  if(!camera.follow) return [.5+u, camera.horizon+v];
+  const c=Math.cos(camera.bank), s=Math.sin(camera.bank);
+  return [.5+camera.yaw+camera.lens*(u*c-v*s*.75),
+    camera.horizon+camera.lens*(u*s*4/3+v*c)];
 }
 function worldStroke(points,camera,stroke,w) {
   let path=[];
@@ -52,6 +88,7 @@ function worldStroke(points,camera,stroke,w) {
 // Two voiced six-note phrases. Auditioned against the low and middle attack
 // bands in the source edit, rather than a uniform beat grid.
 export const STAMPS=[.205,1.070,1.736,2.597,2.790,2.981,3.851,4.910,5.386,5.675,5.869,6.061];
+export const INTRO_STAMPS=[...STAMPS,6.928,7.885,8.560,8.748,8.938,9.131,10.196,10.580,11.353];
 export const ROAD_HITS=[[6.061,.19],[6.442,.36],[6.928,.57],[7.885,.70],
   [8.748,.82],[8.938,.91],[9.131,1]];
 export function roadReach(t) {
@@ -65,15 +102,16 @@ export function roadReach(t) {
 const SOLE=[[-.42,-.49],[-.33,-.77],[-.01,-.91],[.27,-.88],[.46,-.69],[.45,-.43],
   [.29,-.19],[.24,.14],[.30,.48],[.22,.72],[-.10,.81],[-.35,.67],[-.41,.4],
   [-.33,.16],[-.29,-.05],[-.47,-.24],[-.42,-.49]];
-function footprint(i,t,camera,stroke,f) {
-  const when=STAMPS[i];
-  const depth=1.08+1.80*i;
+function footprint(i,t,camera,stroke,f,live=0,opacity=1) {
+  const when=(live ? INTRO_STAMPS : STAMPS)[i];
+  const depth=live ? flightRail(when)+1.08+.68*rand(i+9) : 1.08+1.80*i;
   const side=i%2===0?-1:1;
   const x=center(depth)+side*(.43+.06*Math.sin(i*.68));
   const appear=t>=when?1:0;
   if(!appear || depth<camera.z-.4) return;
   const flash = Math.exp(-(t-when)*14);
-  const weight = appear*(.49+.72*flash)*(.70+.30/(1+.08*depth));
+  const punch = live ? .84+1.19*flash : .49+.72*flash;
+  const weight = appear*punch*(.70+.30/(1+.08*Math.abs(depth)))*opacity;
   const draw=(pts,w)=>worldStroke(pts.map(([a,b])=>[x+a*.46+side*b*.125,.009,depth-b*.72]),camera,stroke,w*weight);
   draw(SOLE,.98);
   draw([[-.31,-.43],[-.25,-.65],[.07,-.77],[.31,-.68],[.35,-.52]],.57);
@@ -83,11 +121,95 @@ function footprint(i,t,camera,stroke,f) {
     draw([[-.25,y+.035],[-.14,y],[.03,y+.05],[.16,y+.01],[.32,y+.07]],.73);
   }
   draw([[-.26,.34],[-.14,.28],[.15,.33],[.21,.51],[.11,.63],[-.14,.60],[-.27,.50],[-.26,.34]],.66);
+  if(live) stampImpact(i, t-when, x, depth, camera, stroke, f, opacity);
   if(flash>.20) {
     for(let j=0;j<7;j++){
       const r=rand(i*19+j+90), q=Math.exp(-(t-when)*3), dx=(r-.5)*(.65+.85*(1-q));
       const z=depth+(rand(j*31+i)-.5)*.8, p=x+dx;
       worldStroke([[p,.014,z],[p+dx*.17,.014,z-.14]],camera,stroke,.55*flash*f.kick);
+    }
+  }
+}
+
+function stampImpact(i,age,x,z,camera,stroke,f,opacity) {
+  if(age<0 || age>.48) return;
+  const t=age/.48, fade=(1-t)**1.35;
+  // A local burst opens from the sole, then separates into fragments.
+  for(let j=0;j<39;j++){
+    const seed=i*132+j, a=rand(seed+64)*TAU, n=rand(seed+9);
+    const r=.18+t*(.57+1.77*n);
+    const dx=Math.cos(a), dz=Math.sin(a);
+    const yy=Math.max(.012,(2.3*t-1.6*t*t)*n*n*.57);
+    const len=(.08+.18*n)*(1+.9*f.hat);
+    worldStroke([[x+r*dx,yy,z+r*dz],[x+(r+len)*dx,yy+.097*n,z+(r+len)*dz]],
+      camera,stroke,opacity*fade*(.51+.91*n));
+  }
+  if(age<.25)for(let j=0;j<8;j++){
+    if(rand(i*13+j+29)<.35)continue;
+    const r=.28+t*1.68;
+    worldStroke(seq(6,u=>{
+      const a=TAU*(j+.5*u)/8;
+      return [x+r*Math.cos(a),.02,z+r*Math.sin(a)];
+    }),camera,stroke,opacity*fade*.78);
+  }
+}
+
+function brokenTrail(t,camera,stroke,f) {
+  const draw=(pts,w)=>{
+    const d=Math.max(0,pts[0][2]-camera.z);
+    const depthFade=1/(1+.040*d);
+    worldStroke(pts,camera,stroke,w*camera.follow*depthFade);
+  };
+  const powerful=camera.power;
+  const start=Math.floor((camera.z-2)/.88);
+  for(let n=start;n<start+64;n++){
+    const z=n*.88, shift=.35*(rand(n+594)-.5);
+    for(const side of [-1,1]){
+      const seed=n*71+side*87;
+      const rough=rand(seed+12), az=z+shift+.56*rand(seed+165);
+      const len=.21+.88*rough;
+      const bank=HALF_ROAD + .08*Math.sin(z*.71) + .17*(rand(seed+19)-.5);
+      const form=(u,dx=0)=>[center(az+u*len)+side*(bank+dx+.10*Math.sin(u*4.8+n)),
+        .018+.031*Math.sin(u*2.56+n),az+u*len];
+      draw(seq(5,u=>form(u)), .46+.30*rough+.21*powerful);
+      if(rough>.30)draw(seq(4,u=>form(u,.115+u*.098)),.25+.49*rough);
+      const reach=.26+1.52*rand(seed+42);
+      for(let j=0;j<3;j++){
+        const d=.12+j*.132 + rand(seed+j*2)*.34, a=az+3*len*rand(seed+14+j)-.6;
+        const x=center(a)+side*(bank+d);
+        draw([[x,.024,a],[x+side*reach*.17,.018,a+.11],[x+side*reach*.36,.013,a+.48]],
+          .19+.34*rand(seed+j+6));
+      }
+      if(rough>.52){
+        const edge=center(az)+side*(bank+.54+2.10*rand(seed+20));
+        const w=.08+.53*rough;
+        const h=.07+.21*rand(seed+26)*rough;
+        draw([[edge-w,0,az-.12],[edge-w*.55,h*.94,az+.28],[edge+w*.19,h,az+.38],
+          [edge+w*.65,h*.35,az+.06],[edge+w*.48,0,az-.26],[edge-w,0,az-.12]],.32+.41*rough);
+        draw([[edge-w*.52,h*.87,az+.26],[edge+.02,h*.45,az+.044],[edge+w*.48,0,az-.26]],.23+.22*rough);
+      }
+    }
+  }
+  // Forward rush is drawn as short near-camera ink strokes, with depth and
+  // position held in world space so they move instead of flickering in place.
+  const row=Math.floor(camera.z*3);
+  for(let i=0;i<108;i++){
+    const k=row+i, z=k/3+rand(k+55)*.32;
+    const side=k%2===0?-1:1, r=rand(k+91);
+    const x=center(z)+side*(.42+r*4.8);
+    const h=(.022+.58*rand(k+61)**3)*(.72+.28*powerful);
+    const len=(.11+.78*rand(k+27)**1.8)*(.57+powerful*.64);
+    draw([[x,h,z],[x+(r-.48)*.055,h+.012,z-len]],.20+rand(k+55)*(.28+.40*powerful));
+  }
+  // Two lateral strokes on the quick runs, leaving the central stamp clear.
+  const hit=DRIVE_HITS.findLastIndex(a=>a<=t);
+  const age=hit<0?1:t-DRIVE_HITS[hit];
+  if(age<.18 && hit>=3) {
+    for(let i=0;i<12;i++){
+      const side=i%2===0?-1:1, d=1.8+rand(i+hit+71)*6;
+      const z=camera.z+d+age*1.8, x=center(z)+side*(1.12+rand(i*3+hit+38)*3.25);
+      draw([[x,.31+rand(i+42)*.21,z],[x+side*.12,.25,z-.78]],
+        (1-age/.18)*(.42+.77*rand(i+5)));
     }
   }
 }
@@ -401,9 +523,17 @@ function inkDust(t,camera,stroke,f){
 
 export function paintOpening(m, stroke, mask=()=>{}) {
   const t=m.t;
-  const c=camera(t,m);
-  path(t,c,stroke,m);
-  for(let i=0;i<STAMPS.length;i++)footprint(i,t,c,stroke,m);
+  const fly=introCamera(t,m);
+  const c=fly ?? camera(t,m);
+  if(fly){
+    brokenTrail(t,c,stroke,m);
+    if(fly.follow<1) path(t,c,(p,w)=>stroke(p,w*(1-fly.follow)),m);
+    for(let i=0;i<INTRO_STAMPS.length;i++)footprint(i,t,c,stroke,m,1,fly.follow);
+    if(fly.follow<1)for(let i=0;i<STAMPS.length;i++)footprint(i,t,c,stroke,m,0,1-fly.follow);
+  } else {
+    path(t,c,stroke,m);
+    for(let i=0;i<STAMPS.length;i++)footprint(i,t,c,stroke,m);
+  }
   forest(t,c,stroke,m);
   inkDust(t,c,stroke,m);
   runner(t,c,stroke,m,mask);
