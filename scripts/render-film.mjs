@@ -47,7 +47,7 @@ const [start = 0, end = score.duration] = range;
 if (!(start >= 0 && end > start && end <= score.duration))
   throw Error('Range must satisfy 0 ≤ start < end ≤ track duration');
 const duration = end - start;
-const w = process.env.BD_COMPACT ? 640 : 960,
+const w = Number(process.env.BD_WIDTH) || (process.env.BD_COMPACT ? 640 : 960),
   h = w * 3 / 4,
   fps = 25,
   renderer = new InkRenderer(w, h),

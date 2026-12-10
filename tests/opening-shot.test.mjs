@@ -215,3 +215,27 @@ test('director cut uses the same asymmetric chip and keeps first contact at the 
     assert.ok(f.filter(p=>(p&255)>65).length>45,time);
   }
 });
+
+test('ink actor has stable projection and depth occlusion when viewed from every side',async()=>{
+  const { inkHero }=await import('../src/ink-hero.js');
+  const m={t:65.48,kick:.65,snap:.3};
+  let facing=[];
+  for(const yaw of [0,.5,1.3,1.8,Math.PI,4.0,5.6]){
+    const lines=[], masks=[];
+    const actor=inkHero(m,(p,w)=>lines.push([p,w]),(p,w)=>masks.push([p,w]),
+      {x:.49,y:.63,k:.43,yaw,roll:.25,pose:.6,reach:.4,climb:.2});
+    assert.ok(lines.length>50&&masks.length>42);
+    assert.ok(lines.flatMap(a=>a[0]).flat().every(Number.isFinite));
+    assert.ok(actor.wrists.length===2&&actor.boots.length===2);
+    facing.push(actor.pupils.length);
+  }
+  assert.ok(facing[0]===2&&facing[4]===0);
+});
+
+test('ink cut preserves the gravity drop and jumps through real aperture detail instead of a static room',()=>{
+  const cuts=openingCuts(true,true), score=prepareScore(raw);
+  for(const t of [12.56,12.88,15.92,29.52,31.12,35.6,45.68,49.5,53.1,57.66,59.9,62.32,65.48,69.36,88.78,107.2,119,124,159.08,164.82,169.5,184]){
+    const f=renderer.frame(new Map(),score,cuts,t);
+    assert.ok(f.filter(p=>(p&255)>65).length>45,t);
+  }
+});

@@ -20,9 +20,9 @@ export const UNDERSTORY_END=SHIP_END;
 
 function capRim(frame,u,k=0){
   const a=u*TAU;
-  const b=.015*Math.sin(a*3+frame.t*.91)+.0085*Math.sin(a*13-frame.t*.48);
+  const b=.014*Math.cos(a*4)*Math.sin(frame.t*.91)+.0075*Math.cos(a*10)*Math.cos(frame.t*.48);
   return [frame.x+(frame.rx+b+k*.0029)*Math.cos(a),
-    frame.y+(frame.ry+k*.002)*Math.sin(a)+.025*Math.cos(a)-.010*Math.sin(a*3)];
+    frame.y+(frame.ry+k*.002)*Math.sin(a)-.008*Math.sin(a*3)];
 }
 function mushroom(m,pen,mask,F,outline,stemGain,ship){
   const {t}=m;
@@ -31,11 +31,11 @@ function mushroom(m,pen,mask,F,outline,stemGain,ship){
   const gap=.063+.016*Math.sin((t-42)*.65), k=.9+.1*m.mid;
   const [x,y]=[F.x,F.y];
   const L=capRim(F,.5), R=capRim(F,0);
-  const collar=[x+.062,y+.049];
-  const stemTail=[x+.067,.92];
+  const collar=[x,y+.055];
+  const stemTail=[x,.92];
   const stem=(u,d)=>{
     const a=unit(u), w=mix(gap,.120+.023*Math.sin(a*18),a);
-    return [collar[0]+.098*Math.sin(a*3.23)-.036*a+d*w, mix(collar[1],stemTail[1],a)];
+    return [x+d*w*(1+.061*Math.cos(a*11+Math.abs(d)*4)), mix(collar[1],stemTail[1],a)];
   };
   const bounds=seq(41,u=>stem(u,-1)).concat(seq(41,u=>stem(1-u,1)));
   mask(bounds,.96*appear*stemGain);pen(bounds,appear*1.18*stemGain);
@@ -53,10 +53,10 @@ function mushroom(m,pen,mask,F,outline,stemGain,ship){
       appear*(.29+rand(i+83)*.44)*stemGain);
   }
 
-  const crest=[x-.045,y-.322];
-  const roof=cubic(L,[x-F.rx*.98,y-.20],[x-.22,y-.404],crest,34)
-    .concat(cubic(crest,[x+.157,y-.300],[x+F.rx*.86,y-.291],R,34).slice(1))
-    .map(([X,Y],i)=>[X,Y+.010*Math.sin(i*.26)*Math.sin(i/68*Math.PI)]);
+  const crest=[x,y-.302];
+  const roof=cubic(L,[x-F.rx*.94,y-.19],[x-.193,y-.342],crest,34)
+    .concat(cubic(crest,[x+.193,y-.342],[x+F.rx*.94,y-.19],R,34).slice(1))
+    .map(([X,Y],i)=>[X,Y+.008*Math.cos((i-34)*.29)*Math.sin(i/68*Math.PI)]);
   const underside=seq(82,u=>capRim(F,u*.5));
   const body=roof.concat(underside);
   mask(body,.98*appear);
@@ -115,7 +115,7 @@ export function paintUnderstory(m,stroke,mask,drawTunnel){
   const scale=1+.088*glide+enter*1.79;
   const C=Math.cos(tilt)*scale,S=Math.sin(tilt)*scale;
   const track=ease(t,54.22,55.94);
-  const px=mix(.50,F.x+.061,track),py=mix(.50,F.y+.049,track),oy=mix(.50,.325,track);
+  const px=mix(.50,F.x,track),py=mix(.50,F.y+.055,track),oy=mix(.50,.325,track);
   const world=([x,y])=>[.5+C*(x-px)-.75*S*(y-py),oy+C*(y-py)+(4/3)*S*(x-px)];
   const pen=(p,w)=>stroke(p.map(world),w*(1-view));
   const cut=(p,w)=>mask(p.map(world),w*(1-view));

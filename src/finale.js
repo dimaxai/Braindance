@@ -143,7 +143,6 @@ function relayArchive(m,pen,mask,hero,relay){
   const approach=step(t,97.80,105.22), nearFace=window(t,97.80,100.34,110.10,112.62);
   capsule(m,pen,mask,hero,.5,.49,mix(.058,.258,approach*.46+come*.54),.08+.241*approach+.056*come,
     -.13+.70*come,nearFace,true);
-  if(exit>0)hoodMemory(m,pen,mask,hero,exit);
 }
 
 function capsule(m,pen,mask,hero,x,y,w,h,yaw,opacity,alive){
@@ -191,63 +190,50 @@ function seedContour(x,y,r,motion=0){
     return [x+r*.69*Math.cos(a)*(1-.19*k),y+r*k+motion*(.006*Math.sin(a*4))];
   });
 }
-function hoodMemory(m,pen,mask,hero,v){
-  const t=m.t;
-  if(v<.002)return;
-  const spot=step(t,113.22,118.88), close=step(t,120.14,125.42), tilt=step(t,127.20,133.72);
-  const release=step(t,134.84,138.28), macro=window(t,118.88,124.90,132.16,137.70);
-  const turn=step(t,112.0,116.64), x=mix(.50,.288,spot)*(1-.16*tilt), scale=mix(.37,.72,turn)*mix(1,.79,tilt);
-  hero(m,pen,mask,{x,y:.83+.23*turn+.18*release,k:scale,yaw:.14+spot*.91,
-    roll:-.10*spot,reach:.64*close,trace:1,watch:close,light:v*(1-release)*(1-.87*macro)});
-  const z=.5+.13*spot-.116*macro, y=.57-.12*close-.048*macro;
-  // The seed is beyond the glass. Perspective and the masked hand make the
-  // distance visible, instead of making it appear on top of the glove.
-  const R=.024+close*.079+macro*.07;
-  const appeared=step(t,114.72,119.72), seedVis=v*appeared*(1-.51*release);
-  for(let j=0;j<9;j++){
-    const a=(j-4)*.012;
-    const contour=seedContour(z,y,R,1).map(([x0,y0])=>[z+(x0-z)*(.92+j*.012)+a*Math.sin((y0-y)*8),y0]);
-    if(j===0)mask(contour,seedVis*.98);
-    pen(contour,seedVis*(j===0?1.16:.22+.032*j));
-  }
-  const sprout=step(t,121.22,130.44);
-  pen(bez([z,y],[z+.026,y+R*.38],[z+.008,y-R*.64],[z+.046,y-R*1.16],23),seedVis*sprout*1.34);
-  for(const s of [-1,1]){
-    const a=[z+s*.009,y-R*.48+s*.015];
-    const end=[z+s*.094,y-R*.81-s*.023];
-    const veins=bez(a,[a[0]+s*.012,a[1]-.041],[end[0]-s*.021,end[1]-.020],end,14)
-      .concat(bez(end,[end[0]-s*.046,end[1]+.038],[a[0]-s*.01,a[1]+.011],a,13));
-    pen(veins,seedVis*sprout*(s<0?.85:1.30));
-  }
-  const pane=window(t,117.40,124.32,135.20,139.32);
-  if(pane>0){
-    const cx=.64-.075*macro,cy=.49;
-    for(let j=-4;j<=4;j++){
-      const a=j*.089, wob=.009*Math.sin(t*.68+j)*tilt;
-      pen(bez([cx+a-.028,.09],[cx+a+.021,.33],[cx+a+.05,.65],[cx+a+wob,.95]),v*pane*(j%4===0?.37:.16));
-      if(j%2===0)pen(bez([.218,cy+a-.04],[.40,cy+a],[.66,cy+a+.01],[.884,cy+a+.072]),v*pane*.21);
+function prismPrint(m,pen,mask,hero){
+  const t=m.t,A=window(t,109.96,113.36,134.84,146.40);
+  if(A<.002)return;
+  const u=step(t,110.80,119.24), dive=step(t,117.7,125.42), tilt=step(t,127.20,138.28);
+  const crush=step(t,135.88,146.40), b=.26+.43*m.kick+.31*m.snap;
+  const speed=.164*(t-109)+.19*dive+.38*tilt;
+  const lean=(.22+.43*tilt)*Math.sin(t*.51)+.036*m.side;
+  const profile=(a,orb,d)=>{
+    const l=1-.23*Math.sin(a*5+d*3-speed*2)**2;
+    const rail=1/(.64+d*d*2);
+    const edge=orb*(1+.10*Math.sin(t*1.78+d*4)+.09*m.kick);
+    const c=Math.cos(a),q=Math.sin(a);
+    const boxX=Math.sign(c)*Math.abs(c)**.34,boxY=Math.sign(q)*Math.abs(q)**.34;
+    const x=mix(boxX,c*l,u)*edge;
+    const y=mix(boxY,q*l,u)*edge*.78;
+    return [.5+rail*(x*Math.cos(lean)-y*Math.sin(lean)),.47+rail*(y*Math.cos(lean)+x*Math.sin(lean))];
+  };
+  for(let i=14;i>=0;i--){
+    const q=fract(i/15-speed), angle=t*.33+q;
+    const glow=Math.sin(q*Math.PI)*A;
+    for(let j=0;j<3;j++){
+      const radius=.286+j*.009;
+      pen(seq(80,w=>profile(T*w+angle,radius,q)),glow*(j===0?1.35+.32*b:.29+.14*j));
+    }
+    for(let j=0;j<18;j++){
+      const a=T*j/18+angle;
+      const n=.017+.034*rand(j+i*43);
+      pen([profile(a,.285,q),profile(a+n,.329,q),profile(a+n+.032,.333,q)],glow*(.30+.54*b));
+      if(j%3===0)pen([profile(a,.340,q),profile(a+.042,.376,q)],glow*(.22+.48*rand(j+i)));
     }
   }
-  const touch=window(t,125.34,129.90,135.54,138.30);
-  if(touch>0){
-    const Z=[z+.118,y+.072], A=[.89,1.14];
-    const near=step(t,125.34,130.44)-.32*step(t,132.16,135.20);
-    const F=[mix(.89,Z[0],near),mix(.86,Z[1],near)];
-    const D=[F[0]+.12,F[1]+.018];
-    const rim=bez(A,[.82,.85],[.82,F[1]+.15],[F[0]-.038,F[1]+.080],20)
-      .concat(bez([F[0]-.038,F[1]+.080],[F[0]-.062,F[1]+.009],[F[0]-.017,F[1]-.031],F,16))
-      .concat(bez(F,[F[0]+.060,F[1]+.041],D,[1.12,1.05],23));
-    mask(rim,v*touch*.97);pen(rim,v*touch*1.45);
-    for(let i=0;i<3;i++){
-      const dx=i*.026;
-      const U=[F[0]+.021+dx,F[1]+.040-dx*.29];
-      pen(bez([U[0]+.028,U[1]+.12],[U[0]+.014,U[1]+.055],[U[0]-.022,U[1]-.019],U,14),v*touch*.66);
-      pen([[.786+i*.021,.866-i*.017],[.819+i*.021,.879-i*.017]],v*touch*1.55);
-    }
-    for(let j=0;j<4;j++){
-      const r=.02+j*.021;
-      pen(ring(r,.64,28).map(at(...F)),v*touch*near*(.56-j*.09));
-    }
+  const focal=window(t,112.14,116.12,129.90,136.72);
+  if(focal>.02){
+    const orbit=t*.69+T*dive+.98*tilt;
+    hero(m,pen,mask,{x:.50+.153*Math.sin(orbit)*tilt,y:.65-.068*dive+.102*Math.cos(orbit*.83)*dive,
+      k:.24+.35*dive+.12*b,yaw:orbit,roll:.31*Math.sin(orbit)+.14*tilt,pose:.65,lean:.18*tilt,
+      climb:.34+.29*tilt,reach:.24+.28*dive,light:A*focal*1.18});
+  }
+  const burst=window(t,129.11,131.44,142.02,148.72);
+  for(let i=0;i<38&&burst>.01;i++){
+    const r=fract(rand(i+7)+t*(.22+.15*rand(i))),a=rand(i*3+29)*T+t*(.17+.18*r);
+    const P=profile(a,.076+.56*r*r,r), Q=profile(a+.040+.07*b,.109+.58*r*r,r);
+    const U=line(P,[.5+Math.cos(a)*r*.60,.5+Math.sin(a)*r*.64],crush*.71);
+    pen([U,Q],burst*Math.sin(Math.PI*r)*(.41+.56*rand(i)+.51*b));
   }
 }
 
@@ -266,15 +252,17 @@ function latticePoint(i,j,t){
   const u=(i-11)/11,v=(j-10)/10;
   const pan=.21*Math.sin((t-137.9)*.35);
   const a=step(t,135.88,149.24);
-  const x=.5+u*.58+Math.sin(v*4+t*.58)*.07*(1-a);
-  const y=.50+v*.54+.04*Math.sin(u*4+t*.47)*(1-a);
-  return look([x-.5,y-.5,.19*Math.cos(u*2.7)*Math.sin(v*2)+.32*a],pan*(1-a),.28*a,1.14+.15*a,.5,.5);
+  const kick=hits(t,CUT_HITS,.16)*step(t,159.04,159.13), flex=step(t,161.20,166.56);
+  const x=.5+u*.58+Math.sin(v*4+t*.58)*.07*(1-a)+flex*.072*Math.sin(v*8+t*4);
+  const y=.50+v*.54+.04*Math.sin(u*4+t*.47)*(1-a)+.083*kick*Math.sin(u*12-v*6);
+  return look([x-.5,y-.5,.19*Math.cos(u*2.7)*Math.sin(v*2)+.32*a+.085*kick*Math.sin(v*8)],
+    pan*(1-a)+flex*.16*Math.sin(t*3),.28*a+.16*flex*Math.cos(t*2.53),1.14+.15*a+.15*kick,.5,.5);
 }
 function mesh(m,pen,v){
   if(v<.002)return;
   const t=m.t, unfold=step(t,134.84,141.20);
   const rip=.34*step(t,FIRST_CONTACT,160.04)+.35*step(t,160.04,164.64)+.31*step(t,164.64,168.10);
-  const shards=step(t,170.80,175.02);
+  const shards=step(t,169.98,174.82);
   const impact=hits(t,CUT_HITS,.16), L=step(t,159.06,165.02), tip=firstSpark(t);
   const edge=x=>step(L,clamp(Math.abs(x-tip[0])/.91)*.82,clamp(Math.abs(x-tip[0])/.91)*.82+.14);
   const tear=(p,s)=>{
@@ -330,22 +318,10 @@ function bladeStage(m,pen,mask,hero){
     }
   }
   mesh(m,pen,entrance);
-  // A quiet image of the captive. As the grid straightens, the arm is
-  // revealed to be on the other side of the glass.
-  const alive=cage*(1-step(t,150.70,154.84)), reach=step(t,141.74,146.40);
-  const figure=alive>0?hero(m,pen,mask,{x:mix(.48,.257,unfold),y:.84+.04*reach,
-    k:.53,yaw:.49-Math.sin(t*.38)*.17,reach:.78*reach,light:alive*.97,watch:.65}):null;
-  if(figure?.wrists?.[1]){
-    const p=figure.wrists[1];
-    const decide=window(t,143.22,146.40,150.64,154.84);
-    const Q=sawProject(t)([.118,.014,-.067]);
-    const glint=step(t,146.30,PALM_CUE);
-    const cord=bez(p,[p[0]+.076,p[1]-.09],[Q[0]-.10,Q[1]+.163],Q,29);
-    pen(imprint(...p,.023,1.27),decide*1.52);
-    pen(cord.slice(0,Math.max(2,Math.floor(glint*cord.length))),decide*.77);
-    const q=cord[Math.min(28,Math.max(0,Math.floor(glint*29)))];
-    pen(imprint(...q,.015,1.18),decide*(1.08+m.snap*.87));
-  }
+  const alive=cage*(1-step(t,146.82,151.16));
+  if(alive>0)hero(m,pen,mask,{x:.34+.097*Math.sin(t*1.87),y:.82+.096*Math.sin(t*2.83),
+    k:.48+.11*m.kick,yaw:1.04*(t-136),roll:.19*Math.sin(t*2.3),pose:.77,reach:.43,
+    light:alive*.94});
   if(unfold<=0)return;
   const beat=hits(t,CUT_HITS,.20);
   const alpha=unfold*(1-leave), P=sawProject(t);
@@ -416,13 +392,13 @@ function wingPoint(m,s,u,v){
   const y=edge+v*u*(.178+.095*Math.sin(Math.PI*u))-.088*u**4*v;
   const flap=(.26+.54*Math.sin((t-182)*1.79)+.13*m.mid)*launch*(1-.65*glide);
   const tx=x*Math.cos(flap),tz=x*Math.sin(flap)+.036*Math.sin(v*Math.PI)*(u+.24);
-  const yaw=.55*Math.sin((t-185)*.29)+.09*m.side;
-  const shift=.055*Math.sin((t-184)*.44), lift=.025*Math.sin(t*.92);
-  return look([s*tx,y,tz],yaw,.11,1.05+glide*.47,.49+shift,.49+lift);
+  const yaw=.72*Math.sin((t-185)*.53)+.11*m.side;
+  const shift=.096*Math.sin((t-184)*.88), lift=.064*Math.sin(t*1.69);
+  return look([s*tx,y,tz],yaw,.11+.19*Math.sin(t*1.45),1.01+glide*.46+.23*m.kick,.49+shift,.49+lift);
 }
 function flockWings(m,pen,mask){
   const t=m.t;
-  const take=step(t,170.80,176.98), gather=step(t,179.1,185.02);
+  const take=step(t,170.40,175.02), gather=step(t,179.10,184.20);
   const shore=step(t,193.66,200.21), rise=step(t,190.44,196.94);
   if(take<.002)return;
   // 136 identifiable shards: they leave the seam and become veins, rather
@@ -433,10 +409,11 @@ function flockWings(m,pen,mask){
     const contact=firstSpark(FIRST_CONTACT);
     const sx=contact[0]-.028+r*.83;
     const seed=[sx,cutAxis(sx,contact)+s*(.026+.077*r)];
-    const swirl=[.50+(.16+.39*r)*Math.cos(a)+s*.065*(1-gather),.51+(.12+.24*r)*Math.sin(a)+.045*Math.sin(i+t*.53)];
+    const spin=a+.77*Math.sin(t*.82+r*2)+hits(t,[174.82,176.36,178.06,180.38,183.86],.27)*.62*r;
+    const swirl=[.50+(.16+.52*r)*Math.cos(spin)+s*.065*(1-gather),.51+(.14+.34*r)*Math.sin(spin)+.045*Math.sin(i+t*.53)];
     const P=line(seed,swirl,take);
     const A=line(P,wingPoint(m,s,u,v),gather);
-    const B=line([P[0]+.021*Math.cos(a+.62),P[1]+.025*Math.sin(a+.62)],wingPoint(m,s,Math.min(1,u+.075),v+.03),gather);
+    const B=line([P[0]+(.029+.051*r)*Math.cos(spin+.62),P[1]+(.026+.046*r)*Math.sin(spin+.62)],wingPoint(m,s,Math.min(1,u+.075),v+.03),gather);
     const ground=p=>[mix(p[0],.5+(p[0]-.49)*1.53,shore),mix(p[1],.53+(p[1]-.5)*.62,shore)];
     const qt=.27+.70*rand(i+20)+m.hat*.18;
     pen([A,B].map(ground),take*qt*(1-shore*.90));
@@ -481,7 +458,7 @@ function flockWings(m,pen,mask){
     }
   }
   const bodyVis=life*(1-shore);
-  const fx=.49+.055*Math.sin((t-184)*.44),fy=.49+.025*Math.sin(t*.92);
+  const fx=.49+.096*Math.sin((t-184)*.88),fy=.49+.064*Math.sin(t*1.69);
   for(let j=0;j<9;j++){
     const v=j/9,r=.020*(.42+.58*Math.sin(Math.PI*v));
     pen(ring(r,.56,22).map(at(fx,fy+.11*v-.041)),bodyVis*(.66+.48*rand(j)));
@@ -572,7 +549,8 @@ function gardenTree(i,t,m,cam,pen,mask,life){
   const x=roadX(z)+s*side;
   if(z<cam.z-.32||z>cam.z+18)return;
   const birth=step(t,204.36+Math.min(i,16)*.24,207.20+Math.min(i,16)*.27);
-  const breathe=.25*Math.sin(t*.75+z*.8)+.052*m.mid;
+  const bend=window(t,208.76,209.06,251.16,259.18);
+  const breathe=.25*Math.sin(t*.75+z*.8)+.052*m.mid+.21*bend*m.kick*Math.sin(z*.89+t*5.2);
   const H=(1.87+2.81*rand(i+74))*birth, root=roadY(z);
   const lean=(rand(i+59)-.50)*1.24;
   const r=.052+rand(i+8)*.076;
@@ -782,8 +760,18 @@ function finalSeed(m,pen,mask){
 
 export function paintFinale(m,pen,mask,hero,relay){
   const t=m.t;
-  if(t<138.30)relayArchive(m,pen,mask,hero,relay);
-  if(t>=135.30&&t<175.02)bladeStage(m,pen,mask,hero);
+  if(t<112.62)relayArchive(m,pen,mask,hero,relay);
+  if(t>=109.96&&t<146.40)prismPrint(m,pen,mask,hero);
+  if(t>=135.30&&t<175.02){
+    // Wide silhouette, then percussion-driven macro and a pull back to
+    // release the shards. Rotates the view, not the position of the tool.
+    const C=window(t,160.04,161.18,163.10,164.64), D=window(t,165.02,166.56,169.62,172.72);
+    const slam=hits(t,[159.06,161.18,164.82,165.02,166.56,168.10,171.18],.29);
+    const zoom=1+.39*C+.31*D+.085*slam;
+    const rx=.018*(C-D)+.018*slam*Math.sin(t*28), ry=.119*C-.048*D;
+    const warp=p=>p.map(([x,y])=>[.5+(x-.5)*zoom-.75*(y-.5)*rx-.056*D,.5+(y-.5)*zoom+1.33*(x-.5)*rx+ry]);
+    bladeStage(m,(p,w)=>pen(warp(p),w),(p,w)=>mask(warp(p),w),hero);
+  }
   if(t>=170.80&&t<200.21)flockWings(m,pen,mask);
   if(t>=194.90&&t<222.12)mountain(m,pen,mask);
   if(t>=200.00){

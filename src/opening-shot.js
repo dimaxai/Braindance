@@ -1,3 +1,4 @@
+import { inkHero } from './ink-hero.js';
 import { paintUnderstory, EXIT_START, UNDERSTORY_END, SHIP_CUES } from './understory.js';
 export { UNDERSTORY_END };
 import { eye } from './semantic.js';
@@ -648,32 +649,21 @@ const smoother=(t,a,b)=>{
 const lp=([a,b],[c,d],u)=>[mix(a,c,u),mix(b,d,u)];
 const degree=(r)=>r*TAU;
 function smallRunner(m,c,stroke,mask,roof=false){
-  const t=m.t, visible=ramp(t,15.10,16.98)*(1-ramp(t,roof?26.83:25.98,roof?28.30:27.30));
+  const t=m.t;
+  const enter=ramp(t,12.25,12.86), sprint=ramp(t,12.86,14.18);
+  const visible=enter*(1-ramp(t,roof?26.83:25.98,roof?28.30:27.30));
   if(!visible)return;
-  // A small figure stays rooted in the original world's trail. No new camera.
-  const z=roof?Math.min(43,railAfter(t)+mix(4.5,7.3,ramp(t,17.90,27.44))):railAfter(t)+mix(4.5,15.2,ramp(t,17.90,27.44));
-  const x=center(z)+.16*Math.sin(t*1.10);
-  const gait=t*8.15, v=Math.sin(gait), w=Math.cos(gait);
-  const up=.065*Math.abs(w);
-  const X=(u,y,o=0)=>[x+u,y+up,z+o];
-  const draw=(pts,g)=>worldStroke(pts.map(p=>X(...p)),c,stroke,g*visible);
-  const hood=[[-.153,1.58],[-.196,1.75],[-.093,1.94],[-.026,2.035],[.121,1.94],[.195,1.74],[.128,1.58],[-.153,1.58]];
-  const shirt=[[-.135,1.55],[-.265,1.49],[-.243,1.24],[-.27-v*.05,.92],[-.44-v*.13,.68,-.28],[-.15,.78,-.31],[.018,.70,-.34],[.24+v*.08,.84,-.32],[.36+v*.085,.74,-.31],[.24,1.13],[.225,1.47],[.13,1.58],[-.135,1.55]];
-  for(const dir of [-1,1]){
-    const pace=v*dir, heel=Math.max(0,pace)*.32;
-    const h=[dir*.11,.89,.05], knee=[dir*.125,.53+heel*.52,.24*pace], boot=[dir*.14,.065+heel,.48*pace];
-    draw([h,knee,boot,[boot[0]+dir*.06,boot[1]+.034,boot[2]+.12]],.90);
-    draw([h,[knee[0]+dir*.049,knee[1]+.012,knee[2]],[boot[0]+dir*.056,boot[1],boot[2]],[boot[0],boot[1],boot[2]]],.63);
-    draw([[dir*.19,1.51],[dir*.33,1.14,pace*.19],[dir*.24,1.06,pace*.29]],.68);
-  }
-  for(const p of [hood,shirt]){
-    mask(p.map(q=>project(c,...X(...q))),.93*visible);
-    draw(p,1.16);
-  }
-  draw([shirt[1],[-.02,1.37,-.08],shirt[6]],.53);
-  draw([shirt[9],[.051,1.11,-.16],shirt[5]],.52);
-  draw([hood[0],[.005,1.66,-.08],hood[5]],.60);
-  for(let n=0;n<3;n++)draw([[-.238,1.36-n*.086,-.10],[-.315,1.32-n*.086,-.13]],1.33);
+  const z=roof?Math.min(43,railAfter(t)+mix(1.59,7.88,sprint)):railAfter(t)+mix(1.59,15.2,sprint);
+  const x=center(z)+.21*Math.sin(t*1.1)*sprint;
+  const [X,Y]=project(c,x,.055,z), Q=project(c,x,1.92,z);
+  const k=Math.abs(Y-Q[1])*.68;
+  const drop=.67*(1-ramp(t,12.28,12.82)), duck=ramp(t,12.72,12.94)*(1-ramp(t,12.94,13.33));
+  const cross=ramp(t,12.82,13.56)-ramp(t,13.56,14.74);
+  const tilt=.095*Math.sin((t-13)*4.7)*sprint+.23*duck;
+  inkHero(m,stroke,mask,{x:X,y:Y-k*.41-drop+.099*duck,k,roll:tilt,
+    yaw:mix(.63,3.10,sprint)-.89*cross,lean:.19*sprint,gait:sprint*.98,pose:.62*duck,
+    reach:.23*duck,light:visible*1.16});
+  if(duck>0)stampImpact(11,t-12.72,x,z,c,stroke,m,duck*1.23);
 }
 
 function eyeTime(t){
@@ -689,8 +679,8 @@ const pupilWorld=(look)=>[.5+.065*Math.sin(look*.83),.5+.025*Math.sin(look*1.3)]
 export function eyePose(m){
   const {t}=m, phase=eyeTime(t), spin=smoother(t,EYE_CUES.spin,EYE_CUES.cross);
   const move=smoother(t,27.82,32.72), returnCenter=smoother(t,32.72,35.14);
-  const cx=.5+mix(-.105,.075,move)*(1-returnCenter);
-  const cy=.505+.015*Math.sin((t-29)*1.3)*(1-spin);
+  const cx=.5+mix(-.117,.087,move)*(1-returnCenter)+.024*Math.sin(t*2.7)*(1-spin)*move;
+  const cy=.505+.034*Math.sin((t-29)*1.3)*(1-spin);
   const z=(.86+.018*m.kick)*Math.exp(spin*2.82);
   const roll=(1-spin)*.064*Math.sin((t-29)*1.30)+spin*.31;
   const [ix,iy]=pupilWorld(phase);
@@ -917,8 +907,8 @@ function ovalEye(m,c,stroke,mask=()=>{}){
   // Pages demo. Feed the local track's three frequency measures to it.
   const bass=.58+.35*m.kick, mid=.51+.44*m.mid, treble=.53+.44*m.hat;
   const lines=pagesEye(phase,{bass,portalFocus:t>=35.14});
-  const zoom=mix(1.105,1.0,spin)*Math.exp(spin*2.82);
-  const roll=(.048*Math.sin(t*.82)+.027*m.side)*balance+.31*spin;
+  const zoom=(mix(1.08,1.0,spin)+.115*Math.sin((t-29.54)*1.49)*(1-spin)+.089*m.kick*(1-spin))*Math.exp(spin*2.82);
+  const roll=(.095*Math.sin(t*1.12)+.038*m.side+.020*m.snap*Math.sin(t*24))*balance+.31*spin;
   const co=Math.cos(roll), si=Math.sin(roll);
   const px=pose.ix, py=pose.iy;
   const deform=(p,i,j,part)=>{
@@ -930,8 +920,8 @@ function ovalEye(m,c,stroke,mask=()=>{}){
     }
     const a=(x-.5-(px-.5)*spin)*zoom, b=(y-.5-(py-.5)*spin)*zoom;
     const wave=i*.9+j*.085+t*.8;
-    const dx=Math.sin(wave)*(mid*.018+bass*.008);
-    const dy=Math.cos(wave*1.8)*treble*.016;
+    const dx=Math.sin(wave)*(mid*.009+bass*.004);
+    const dy=Math.cos(wave*1.8)*treble*.008;
     const shape=part==='iris'?4/3:1.13;
     return [pose.cx+co*a-si*b+dx,pose.cy+(si*a+co*b+dy)*shape];
   };
@@ -945,7 +935,7 @@ function ovalEye(m,c,stroke,mask=()=>{}){
     for(let i=0;i<lines.length;i++){
       const side=i<24?'lid':i>=border?'rim':'iris';
       const hue=.35+.6*(i%7)/6;
-      const w=hue*(.80+.42*bass)*(side==='iris'?.98:side==='lid'?.93:.88);
+      const w=hue*(.80+.42*bass)*(side==='iris'?.32:side==='lid'?1.04:.75);
       if(side==='rim'){
         const tri=roofTriangle((i-border)/23,c);
         const points=lines[i].map((p,j)=>{
@@ -959,6 +949,48 @@ function ovalEye(m,c,stroke,mask=()=>{}){
         const open=side==='lid'?lids:iris;
         if(open>.001)stroke(lines[i].map((p,j)=>deform(p,i,j,side)),w*open*pass);
       }
+    }
+  }
+  // The actual iris is an engraving: black pupil, ragged limbus and
+  // branching fibres. High-frequency accents illuminate local marks only.
+  if(iris>0&&pass>.005){
+    const layers=iris*pass;
+    const projectI=(r,a,j)=>{
+      const wob=.005*Math.sin(a*7+j*.14)+.003*Math.cos(a*17+t*1.3);
+      return deform([px+(r+wob)*Math.cos(a),py+(.94*r+wob)*Math.sin(a)],0,j,'iris');
+    };
+    const opens=1-.78*Math.max(Math.exp(-((t-30.70)**2)/.031),Math.exp(-((t-33.78)**2)/.033));
+    const radius=.035+.016*spin, irisR=.136+.015*m.mid;
+    const draw=(pts,w)=>{
+      const p=pts.filter(pt=>Math.abs(pt[0]-.5)<1.07&&Math.abs(pt[1]-.5)<1.07);
+      if(p.length>1)stroke(p,w*layers*opens);
+    };
+    for(let i=0;i<122;i++){
+      const A=degree(i/122), U=rand(i*17+2), W=rand(i*19+3);
+      const thin=.20+W*.63, R=irisR-.007+.012*U;
+      const out=seq(12,u=>projectI(mix(radius+.006,R,u),A+.105*Math.sin(u*9+i*.73)*u+.053*Math.sin(u*22+i),i));
+      if(i%4===0)draw(out.slice(1,7),thin*1.15);
+      draw(out.slice(i%3===0?0:3,11),thin*(.54+.77*Math.max(0,Math.sin(A+.62))));
+      if(i%3===0){
+        const T0=out[7];
+        draw([T0,projectI(R*.86,A-.037,i+22),projectI(R*.90,A-.016,i+35)],thin*.74);
+      }
+    }
+    for(let j=0;j<7;j++){
+      const r=irisR-.010+j*.0032;
+      draw(seq(101,u=>projectI(r,degree(u),j*7)),.42+.47*rand(j));
+    }
+    const black=seq(96,u=>projectI(radius,degree(u),0));
+    if(opens>.63)mask(black,layers*.99);
+    draw(black,1.42);
+    for(let j=0;j<13;j++){
+      const a=3.57+j*.098;
+      draw(seq(27,u=>projectI(radius+.026+j*.002, a+u*.36+Math.sin(j)*.02,j)),.44+.24*m.hat);
+    }
+    const focal=ramp(t,30.26,30.63)*(1-ramp(t,35.54,36.16));
+    if(focal>.02){
+      const p=projectI(.058,4.0,0);
+      draw(seq(28,u=>[p[0]+.018*zoom*Math.cos(degree(u)),p[1]+.009*zoom*Math.sin(degree(u))]),1.43*focal);
     }
   }
   // Seed the actual tunnel with rings visible inside the pupil before the
@@ -978,7 +1010,7 @@ function ovalEye(m,c,stroke,mask=()=>{}){
 }
 
 
-export function paintOpening(m, stroke, mask=()=>{}, withEye=false) {
+function rawOpening(m, stroke, mask=()=>{}, withEye=false) {
   const t=m.t;
   if(withEye&&t>=EXIT_START)return paintUnderstory(m,stroke,mask,pen=>ringTunnel(m,pen,eyePose(m)));
   if(t>WORLD_JOIN)return continuousForest(m,stroke,mask,withEye);
@@ -996,4 +1028,24 @@ export function paintOpening(m, stroke, mask=()=>{}, withEye=false) {
   forest(t,c,stroke,m);
   inkDust(t,c,stroke,m);
   runner(t,c,stroke,m,mask);
+}
+
+// Camera recoil is local to the visual cut. The opening is untouched, and
+// highlights are displaced instead of flashing the whole screen.
+export function paintOpening(m,stroke,mask=()=>{},withEye=false){
+  const t=m.t;
+  if(!withEye||t<=12)return rawOpening(m,stroke,mask,withEye);
+  const in0=smoother(t,12,12.72);
+  const surge=(a,b,c,d)=>smoother(t,a,b)*(1-smoother(t,c,d));
+  const heavy=Math.max(surge(12,13,22,25),surge(29,30.14,36.92,42.4)*.68,
+    surge(72.5,73.24,109.8,111.8)*.72,surge(157.8,159.06,208.3,219.4));
+  const move=in0*(.33+.67*heavy)*(1-.96*smoother(t,258.98,278.36));
+  const drive=.18*m.mid+.64*m.kick+.39*m.snap;
+  const zoom=1+move*(.088*drive+.027*Math.sin(t*2.72));
+  const roll=move*(.016*Math.sin(t*3.90)+.033*m.snap*Math.sin(t*19.7)+.018*m.side);
+  const dx=move*(.022*Math.sin(t*2.19)+.011*drive*Math.sin(t*29.2));
+  const dy=move*(.015*Math.sin(t*3.12)+.014*m.kick*Math.cos(t*22.2));
+  const C=Math.cos(roll)*zoom,S=Math.sin(roll)*zoom;
+  const view=p=>p.map(([x,y])=>[.5+C*(x-.5)-.75*S*(y-.5)+dx,.5+4/3*S*(x-.5)+C*(y-.5)+dy]);
+  return rawOpening(m,(p,w)=>stroke(view(p),w),(p,w)=>mask(view(p),w),withEye);
 }

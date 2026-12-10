@@ -38,12 +38,12 @@ The 30-second forest study keeps one trail and one camera through 0:12. At 0:24
 the camera pulls back as roots stay put and paired trunks meet along a ridge.
 The 42-second study unfolds the gable into the eye from the Pages build (eb06d5e), then continues into the existing circular tunnel.
 The 86-second story preview goes from the pupil rings into a giant mushroom, then unfolds the cap into a ship. The hero forms out of the stem, is lifted aboard, and the exam-to-implant sequence leads to the eye beams at 1:13. The beams fold into a wireframe city, where the camera rides the street rails toward a chip-shaped relay at 1:26.
-The director's cut locks the first 12 seconds and uses the Pages eye and circular tunnel. From the hatch onward, the clipped-corner chip links the POV, city, engraved title and archive. The hero recognises the captive, triggers the rupture and leaves a new trail. The full edit uses the whole supplied recording. Short render flags remain available for the same timeline.
+The ink cut locks the first 12 seconds. The tree drop, roof, etched eye, symmetric mushroom and rotating actor are continuous visual transformations. The figure is projected from a depth-sorted mesh. The hatch opens into moving apertures and the cell gallery; there is no surgical scene. On the breakdown, the camera punches in as the grid breaks, then pulls back for the flock and wing motif. The full edit uses the whole supplied recording. Short render flags remain available for the same timeline.
 
 ```sh
 BD_COMPACT=1 BD_RATE=760k BD_BUFFER=940k node scripts/render-film.mjs opening-eye.mp4 --forest-eye
 BD_COMPACT=1 BD_RATE=670k BD_BUFFER=980k node scripts/render-film.mjs understory.mp4 --understory
-BD_COMPACT=1 BD_RATE=430k BD_BUFFER=860k BD_AUDIO=112k node scripts/render-film.mjs Shatter-the-Silence-Braindance.mp4 --finale
+BD_COMPACT=1 BD_WIDTH=768 BD_RATE=430k BD_BUFFER=860k BD_AUDIO=112k node scripts/render-film.mjs Shatter-the-Silence-Ink-Cut.mp4 --finale
 BD_COMPACT=1 node scripts/render-film.mjs opening-30s.mp4 --opening
 ```
 
