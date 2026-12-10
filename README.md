@@ -37,10 +37,12 @@ node scripts/score.mjs "Shatter the Silence (1).mp3" film/shatter-score.json
 The 30-second forest study keeps one trail and one camera through 0:12. At 0:24
 the camera pulls back as roots stay put and paired trunks meet along a ridge.
 The 42-second study unfolds the gable into the eye from the Pages build (eb06d5e), then continues into the existing circular tunnel.
-Neither replaces the full-film edit.
+The 54-second understory preview continues from that exact tunnel into the gills of the giant mushroom and rolls the same forest upside-down at 0:49.
+These previews do not replace the full-film edit.
 
 ```sh
 BD_COMPACT=1 BD_RATE=760k BD_BUFFER=940k node scripts/render-film.mjs opening-eye.mp4 --forest-eye
+BD_COMPACT=1 BD_RATE=545k BD_BUFFER=680k node scripts/render-film.mjs understory.mp4 --understory
 BD_COMPACT=1 node scripts/render-film.mjs opening-30s.mp4 --opening
 ```
 

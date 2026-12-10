@@ -1,3 +1,5 @@
+import { paintUnderstory, EXIT_START, UNDERSTORY_END, TURN_HIT } from './understory.js';
+export { UNDERSTORY_END };
 import { eye } from './semantic.js';
 import { eye as pagesEye } from './pages-eye.js';
 // One continuous flight from footprints to the circular tunnel. Every object is drawn at
@@ -20,11 +22,14 @@ export const openingTitles = {
   'opening-fall': 'Лес складывается',
   'opening-eye':'Глаз',
   'opening-pupil':'Сквозь зрачок',
+  'opening-cap':'Под шляпкой',
+  'opening-flip':'Лес переворачивается',
 };
 export const openingIds = new Set(Object.keys(openingTitles));
-export function openingCuts(withEye=false) {
+export function openingCuts(withEye=false, withUnderstory=false) {
   const cues=[[0,'opening'],[ENTER,'opening-land'],[FALL,'opening-fall']];
-  if(withEye)cues.push([29.26,'opening-eye'],[36.94,'opening-pupil']);
+  if(withEye||withUnderstory)cues.push([29.26,'opening-eye'],[36.94,'opening-pupil']);
+  if(withUnderstory)cues.push([EXIT_START,'opening-cap'],[TURN_HIT,'opening-flip']);
   return cues.map(([time,id])=>({time,id,zoom:1,x:.5,y:.5}));
 }
 
@@ -954,6 +959,7 @@ function ovalEye(m,c,stroke){
 
 export function paintOpening(m, stroke, mask=()=>{}, withEye=false) {
   const t=m.t;
+  if(withEye&&t>=EXIT_START)return paintUnderstory(m,stroke,mask,pen=>ringTunnel(m,pen,eyePose(m)));
   if(t>WORLD_JOIN)return continuousForest(m,stroke,mask,withEye);
   const fly=introCamera(t,m);
   const c=fly ?? levelHandoff(t,camera(t,m));
