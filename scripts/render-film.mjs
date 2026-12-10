@@ -12,22 +12,25 @@ import { procedural } from '../src/line-film.js';
 import { OPENING_END, FOREST_EYE_END, UNDERSTORY_END, openingCuts, openingIds } from '../src/opening-shot.js';
 import { InkRenderer, prepareArt, prepareScore } from '../src/ink.js';
 import { decode } from './score.mjs';
+import { FINALE_END } from '../src/finale.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const original = join(root, 'Shatter the Silence (1).mp3');
 const args = process.argv.slice(2);
+const finale=args.includes('--finale');
+if(finale)args.splice(args.indexOf('--finale'),1);
 const understory=args.includes('--understory');
 if(understory)args.splice(args.indexOf('--understory'),1);
 const forestEye=args.includes('--forest-eye');
 if(forestEye)args.splice(args.indexOf('--forest-eye'),1);
 const openingFlag = args.indexOf('--opening');
-const opening = openingFlag >= 0 || forestEye || understory;
+const opening = openingFlag >= 0 || forestEye || understory || finale;
 if (openingFlag >= 0) args.splice(openingFlag, 1);
 const fromFlag = args.indexOf('--range');
 const range = fromFlag < 0 ? [] : args.splice(fromFlag, 3).slice(1).map(Number);
 const [out, audio = original] = args;
 if (!out || args.length > 2 || (fromFlag >= 0 && range.length !== 2))
-  throw Error('Usage: node scripts/render-film.mjs output.mp4 [audio-file] [--opening|--forest-eye|--understory] [--range start end]');
+  throw Error('Usage: node scripts/render-film.mjs output.mp4 [audio-file] [--opening|--forest-eye|--understory|--finale] [--range start end]');
 const bundled = resolve(audio) === resolve(original);
 if (opening && !bundled) throw Error('The storyboard opening uses the supplied Shatter the Silence recording.');
 const score = prepareScore(
@@ -35,8 +38,8 @@ const score = prepareScore(
     ? JSON.parse(await readFile(join(root, 'film/shatter-score.json')))
     : await analyzeInk(decode(audio), 22050),
 );
-if (opening) score.duration = understory ? UNDERSTORY_END : forestEye ? FOREST_EYE_END : OPENING_END;
-const cuts = opening ? openingCuts(forestEye,understory) : makeCuts(score, bundled),
+if (opening) score.duration = finale ? FINALE_END : understory ? UNDERSTORY_END : forestEye ? FOREST_EYE_END : OPENING_END;
+const cuts = opening ? openingCuts(forestEye,understory||finale) : makeCuts(score, bundled),
   art = new Map();
 for (const id of new Set(cuts.map((c) => c.id).filter((id) => !procedural.has(id) && !openingIds.has(id))))
   art.set(id, prepareArt(JSON.parse(await readFile(join(root, 'groove-art', id + '.json')))));
@@ -90,7 +93,7 @@ const ff = spawn(
     '-c:a',
     'aac',
     '-b:a',
-    '192k',
+    process.env.BD_AUDIO || '192k',
     '-t',
     String(duration),
     '-movflags',

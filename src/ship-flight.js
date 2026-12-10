@@ -1,3 +1,4 @@
+import { FINALE_START, paintFinale } from './finale.js';
 const TAU=Math.PI*2;
 const unit=x=>Math.max(0,Math.min(1,x));
 const frac=x=>x-Math.floor(x);
@@ -425,7 +426,7 @@ function rays(m,pen,person){
   }
 }
 
-export function shipInterior(m,pen,mask,blend){
+function shipInteriorBase(m,pen,mask,blend){
   const t=m.t;
   const orbit=ease(t,61.52,65.40), show=ease(t,61.94,63.48), turn=ease(t,67.72,70.54);
   const dive=ease(t,61.18,62.32);
@@ -462,4 +463,18 @@ export function shipInterior(m,pen,mask,blend){
     chipArm(m,pen,mask,p,light*ease(t,64.82,65.98)*(1-ease(t,68.18,69.82)));
     if(t<82.62)rays(m,pen,p);
   }
+}
+
+export function shipInterior(m,pen,mask,blend){
+  if(m.t<FINALE_START)return shipInteriorBase(m,pen,mask,blend);
+  return paintFinale(m,pen,mask,human,()=>{
+    const {P}=signalCity(m.t), charge=ease(m.t,84.16,85.90);
+    return {
+      draw:(s,d)=>shipInteriorBase(m,s,d,blend),
+      face:j=>{
+        const z=2.0+j*.092,r=.076+j*.019+.009*charge;
+        return [[0,.38-r,z],[r,.38,z],[0,.38+r,z],[-r,.38,z],[0,.38-r,z]].map(P);
+      },
+    };
+  });
 }

@@ -176,3 +176,21 @@ test('the eye rays grow directly into the city and the relay lands on a measured
     },()=>{},true);
   }
 });
+
+test('the full edit traverses every remaining musical act without an empty stage',async()=>{
+  const { FINALE_CUES, FINALE_END, FINALE_START }=await import('../src/finale.js');
+  const scenes=openingCuts(true,true), score=prepareScore({...raw,duration:FINALE_END});
+  assert.equal(FINALE_END,raw.duration);
+  for(const name of ['relay','archive','hood','wake','machine','rupture','flock','wings','valley','rise','canopy','release','walk','horizon','home']){
+    const stamp=Math.round(FINALE_CUES[name]*1000);
+    assert.ok(raw.lanes.some(l=>l.some(([ms,v])=>ms===stamp&&v>=90)),name);
+  }
+  for(let t=FINALE_START;t<=288;t+=.52){
+    const f=renderer.frame(new Map(),score,scenes,t);
+    assert.ok(f.filter(p=>(p&255)>37).length>20,t);
+    paintOpening({t,kick:.5,energy:.5,snap:.3,hat:.2,mid:.5,side:.1},(p,w)=>{
+      assert.ok(p.flat().every(Number.isFinite), t);
+      assert.ok(Number.isFinite(w)&&w>=0,t);
+    },()=>{},true);
+  }
+});
