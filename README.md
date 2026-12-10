@@ -37,7 +37,7 @@ node scripts/score.mjs "Shatter the Silence (1).mp3" film/shatter-score.json
 The 30-second forest study keeps one trail and one camera through 0:12. At 0:24
 the camera pulls back as roots stay put and paired trunks meet along a ridge.
 The 42-second study unfolds the gable into the eye from the Pages build (eb06d5e), then continues into the existing circular tunnel.
-The 74-second story preview goes from the pupil rings into a giant mushroom, then unfolds the cap into a ship. The hero forms out of the stem, is lifted aboard, and the exam-to-implant sequence leads to the eye beams at 1:13.
+The 86-second story preview goes from the pupil rings into a giant mushroom, then unfolds the cap into a ship. The hero forms out of the stem, is lifted aboard, and the exam-to-implant sequence leads to the eye beams at 1:13. The beams fold into a wireframe city, where the camera rides the street rails toward a chip-shaped relay at 1:26.
 These previews do not replace the full-film edit.
 
 ```sh

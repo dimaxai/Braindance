@@ -32,7 +32,127 @@ export const SHIP_CUES=Object.freeze({
   reveal:49.42, lift:50.02, grip:53.10, inside:55.80, pov:56.16, flyIn:61.18,
   chip:67.34, front:70.02, rays:72.92,
 });
-export const SHIP_END=74.44;
+export const SIGNAL_CUES=Object.freeze({
+  start:74.44, bend:75.78, street:78.48, fly:81.94, relay:85.98,
+});
+export const SHIP_END=86.20;
+
+// The rails and buildings use one camera and one coordinate system. The first
+// two silhouettes are inherited from the eye rays instead of drawn over them.
+function signalCity(t){
+  const u=ease(t,76.66,85.98), push=ease(t,81.94,85.98);
+  const height=mix(.38,.57,push), horizon=mix(.50,.40,u);
+  const offset=-.06*ease(t,77.24,79.74)*(1-push);
+  const z0=.20*ease(t,76.66,81.94)+1.23*push;
+  return {P:([x,y,z])=>{
+    const f=.84/Math.max(.15,.80+z-z0);
+    return [.5+(x-offset)*f,horizon+(height-y)*f];
+  }};
+}
+function tower(s,j){
+  const z=.52+j*.137+.071*rand(j*7+s), k=rand(j*17+s*29);
+  return {z,x:s*(.17+.115*(j%3)+.067*rand(j+s)),h:.16+k*.54,w:.077+k*.062,
+    d:.145+.041*rand(j+s*31)};
+}
+function towerEdge(B,row){
+  const {x,z,h,w,d}=B, r=w*.5, l=x-r, R=x+r;
+  const roof=[[l,h,z],[R,h,z],[R,h,z+d],[l,h,z+d]];
+  const base=roof.map(([X,Y,Z])=>[X,0,Z]);
+  if(row<4)return [base[row],roof[row],roof[(row+1)%4]];
+  if(row<8)return [roof[row-4],base[row-4],base[(row-3)%4]];
+  return roof.concat([roof[0]]);
+}
+function stretched(p,n=25){
+  return seq(n,u=>{
+    const k=u*(p.length-1), a=Math.min(p.length-2,Math.floor(k)), q=k-a;
+    return p[a].map((x,i)=>mix(x,p[a+1][i],q));
+  });
+}
+const sinusoidalPulse=z=>Math.sin(z*Math.PI/4);
+function conduit(m,pen,mask,city,ink){
+  if(ink<=0)return;
+  const t=m.t,{P}=city, speed=ease(t,81.94,85.98);
+  for(const s of [-1,1]){
+    for(let i=0;i<5;i++){
+      const x=s*(.053+i*.018);
+      pen([[x,.013,-.6],[x,.013,3.8]].map(P),ink*(i===0?1.52:.28+i*.08));
+    }
+    for(let j=19;j>=0;j--){
+      const B=tower(s,j);
+      const born=ease(t,76.48+(.082*j),78.48+(.074*j));
+      if(!born)continue;
+      const opacity=ink*born*(1-ease(t,82.69+B.z*.88,83.75+B.z*.94))*(.42+.58*rand(j*13+s));
+      if(opacity<.004)continue;
+      const rise= .18+.82*born;
+      const project=([x,y,z])=>P([x,y*rise,z]);
+      const {x,z,h,w,d}=B, r=w*.5, near=x-s*r;
+      const frontFace=[[x-r,0,z],[x-r,h,z],[x+r,h,z],[x+r,0,z],[x-r,0,z]];
+      const sideFace=[[near,0,z],[near,h,z],[near,h,z+d],[near,0,z+d],[near,0,z]];
+      mask(sideFace.map(project),opacity*.91);
+      mask(frontFace.map(project),opacity*.98);
+      pen(frontFace.map(project),opacity*1.25);
+      pen(sideFace.map(project),opacity*.59);
+      if(j%3!==1){
+        const crown=[[x-r*.65,h,z+.018],[x-r*.65,h+.072,z+.018],[x+r*.65,h+.072,z+.018],[x+r*.65,h,z+.018]];
+        mask(crown.map(project),opacity*.83);pen(crown.map(project),opacity*.92);
+        pen([[x-r*.38,h+.072,z+.018],[x-r*.38,h+.104,z+.018],[x+r*.38,h+.104,z+.018],[x+r*.38,h+.072,z+.018]].map(project),opacity*.51);
+      }
+      for(let k=1;k<7;k++){
+        if(rand(j*19+k+s)>.83)continue;
+        const v=k/7, y=B.h*v, front=B.z-.002, a=B.x-B.w*.49, b=B.x+B.w*.49;
+        const steps=3;
+        for(let l=0;l<steps;l++){
+          if(rand(j*31+k*11+l+s)>.77)continue;
+          const x=mix(a,b,(l+.14)/steps), d=B.w*.25;
+          pen([[x,y,front],[x+d,y,front]].map(project),opacity*(.45+.50*m.hat));
+        }
+      }
+      if(j%4===0){
+        pen([[B.x,B.h,B.z+B.d*.5],[B.x,B.h+.078,B.z+B.d*.5]].map(project),opacity*.9);
+      }
+    }
+    const age=t-78.48;
+    for(let i=0;i<15;i++){
+      const z=frac(i/15+age*(.13+.065*speed))*4;
+      const p=sinusoidalPulse(z)*(.20+.34*m.hat);
+      pen([[s*.111,.002,z],[s*.17,.002,z],[s*.205,.002,z+.07]].map(P),ink*p);
+    }
+    for(let i=0;i<8;i++){
+      const z=frac(i/8+age*(.165+.060*speed))*4, x=s*.059;
+      pen([[x,.016,z],[x,.016,z+.12+.11*m.kick]].map(P),
+        ink*Math.sin(z*Math.PI/4)*(.62+.57*m.kick));
+    }
+  }
+  for(let i=0;i<54;i++){
+    const z=.1+i*.074;
+    const a=rand(i*172), r=rand(i*53);
+    const x=(a-.50)*1.80,y=.06+.48*r;
+    const v=ease(t,76.48,79.54);
+    pen([[x,y,z],[x+.012,y-.001,z+.045]].map(P),ink*v*(.16+.38*m.hat)*rand(i+24));
+  }
+  // An echo of the implanted diamond, built into the avenue itself.
+  const gate=ease(t,81.94,84.64), charge=ease(t,84.16,85.90);
+  const impact=.85*ease(t,85.90,85.98)*(1-ease(t,85.98,86.18));
+  for(let j=0;j<9&&gate>0;j++){
+    const z=2.0+j*.092, r=.076+j*.019+.009*charge;
+    const diamond=[[0,.38-r,z],[r,.38,z],[0,.38+r,z],[-r,.38,z],[0,.38-r,z]];
+    pen(diamond.map(P),gate*ink*(.38+.10*j+(.34+m.kick)*charge+impact));
+    if(j>0)for(const d of [1,-1]){
+      pen([[d*r,.38,z],[d*(r+.023),.38-.12,z+.14],[d*(.077+j*.009),.021,z+.36]].map(P),
+        gate*ink*(.54+.4*charge));
+    }
+  }
+  if(charge>0){
+    const c=P([0,.38,2.0]), v=charge*(.48+.38*m.kick+impact);
+    pen([[c[0]-.011,c[1]],[c[0]+.011,c[1]]],v);
+    pen([[c[0],c[1]-.016],[c[0],c[1]+.016]],v);
+    for(let k=0;k<24;k++){
+      const a=TAU*rand(k+96), rr=.022+frac(rand(k*5)+t*.75)*.14;
+      const Y=(R)=>[c[0]+Math.cos(a)*R,c[1]+.74*Math.sin(a)*R];
+      pen([Y(rr),Y(rr+.011+.014*m.snap)],v*.58*Math.sin(Math.PI*rr/.166));
+    }
+  }
+}
 
 export function exteriorDeck(m,pen,F,ship){
   const t=m.t,hatch=[F.x+.061,F.y+.049];
@@ -280,18 +400,27 @@ function rays(m,pen,person){
   if(!person?.pupils?.length||m.t<SHIP_CUES.rays)return;
   const age=m.t-SHIP_CUES.rays, flare=ease(m.t,72.92,73.30);
   const L=.11+.98*ease(m.t,72.92,73.30), v=(.24+.55*m.kick+.38*m.snap);
+  const morph=ease(m.t,SIGNAL_CUES.start,SIGNAL_CUES.street), city=morph>0?signalCity(m.t):null;
+  const pass=ease(m.t,78.86,82.62);
   for(const [i,p] of person.pupils.entries()){
     const s=i===0?-1:1;
     for(let j=0;j<31;j++){
       const d=(j-15)/15, run=L*(.77+.22*rand(i*19+j));
       const q=seq(25,u=>[p[0]+s*u*run*(.12+.43*flare)+d*u*.085,p[1]+u*(d*.20-.68)*run+
         Math.sin(u*19+j)*u*.009*(1+m.hat)]);
-      pen(q,v*(.55+.90*(1-Math.abs(d)))*(1-.22*Math.min(1,age)));
+      const W=v*(.55+.90*(1-Math.abs(d)))*(1-.22*Math.min(1,age));
+      if(!city){pen(q,W);continue;}
+      // Preserve every line's endpoint velocity at the start of the bend.
+      const B=tower(s,Math.floor(j/4));
+      const edge=stretched(towerEdge(B,j%8));
+      const Y=edge.map(city.P);
+      pen(q.map(([x,y],k)=>[mix(x,Y[k][0],morph),mix(y,Y[k][1],morph)]),
+        mix(W,.32+(j%4===0?.37:0),morph)*(1-pass));
     }
     for(let j=0;j<16;j++){
       const a=TAU*rand(j+i*47), r=frac(age*.84+rand(j+18))*.30;
       pen([[p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r],[p[0]+Math.cos(a)*(r+.018),p[1]+Math.sin(a)*(r+.013)]],
-        flare*v*.78);
+        flare*v*.78*(1-morph));
     }
   }
 }
@@ -316,12 +445,21 @@ export function shipInterior(m,pen,mask,blend){
     const light=show*blend;
     const scale=mix(.69,.39,ease(t,61.94,64.86))+.14*turn+.073*ease(t,70.60,72.92);
     const yaw=(orbit+turn)*Math.PI;
+    const swap=ease(t,SIGNAL_CUES.start,78.48), lower=ease(t,75.78,78.10);
+    if(swap>0)conduit(m,pen,mask,signalCity(t),ease(t,76.48,79.54));
     for(let j=0;j<13;j++){
       const v=j/13, r=.11+v*.54;
-      pen(ellipse(.50+.009*Math.sin(m.t*2),.55,r,r*.49),light*(.12+.26*rand(j+56))*(1-turn*.72));
+      const contour=ellipse(.50+.009*Math.sin(m.t*2),.55,r,r*.49);
+      const p=swap?contour.map(([x,y],i)=>[
+        mix(x,.5+(x-.5)*1.7,swap),mix(y,.43+v*v*.47+.015*Math.sin(i/70*TAU),swap)
+      ]):contour;
+      pen(p,light*(.12+.26*rand(j+56))*(1-turn*.72)*(1-.76*swap));
     }
-    const p=human(m,pen,mask,{x:.50-.032*Math.sin(yaw),y:.70+.106*turn,k:scale,yaw,roll:.052*Math.sin(yaw*2.4),light});
+    const fading=1-ease(t,75.40,77.70);
+    const personPen=fading===1?pen:(p,w)=>pen(p,w*fading);
+    const personMask=fading===1?mask:(p,w)=>mask(p,w*fading);
+    const p=human(m,personPen,personMask,{x:.50-.032*Math.sin(yaw),y:.70+.106*turn+lower*.39,k:scale*(1+.18*lower),yaw,roll:.052*Math.sin(yaw*2.4),light});
     chipArm(m,pen,mask,p,light*ease(t,64.82,65.98)*(1-ease(t,68.18,69.82)));
-    rays(m,pen,p);
+    if(t<82.62)rays(m,pen,p);
   }
 }

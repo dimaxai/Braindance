@@ -154,3 +154,25 @@ test('all ship chapter cues share the same world and the dramatic events are on 
     },()=>{},true);
   }
 });
+
+test('the eye rays grow directly into the city and the relay lands on a measured attack',async()=>{
+  const { SIGNAL_CUES,SHIP_END }=await import('../src/ship-flight.js');
+  const scenes=openingCuts(true,true);
+  const score=prepareScore({...raw,duration:SHIP_END});
+  assert.equal(SIGNAL_CUES.start,74.44);
+  assert.ok(SHIP_END>SIGNAL_CUES.relay);
+  for(const time of [SIGNAL_CUES.bend,SIGNAL_CUES.street,SIGNAL_CUES.fly,SIGNAL_CUES.relay])
+    assert.ok(raw.lanes.some(l=>l.some(([ms,v])=>ms===Math.round(time*1000)&&v>=190)),time);
+  const stamps=[74.4,74.44,75.78,76.94,78.48,80.42,82.62,84.64,85.98,86.16];
+  let prev;
+  for(const t of stamps){
+    const f=renderer.frame(new Map(),score,scenes,t);
+    assert.ok(f.filter(p=>(p&255)>70).length>40,t);
+    if(prev)assert.ok(f.some((p,i)=>p!==prev[i]),t);
+    prev=f.slice();
+    paintOpening({t,kick:.5,energy:.5,snap:.3,hat:.2,mid:.5,side:.1},(p,w)=>{
+      assert.ok(p.flat().every(Number.isFinite));
+      assert.ok(Number.isFinite(w)&&w>=0);
+    },()=>{},true);
+  }
+});
