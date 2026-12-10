@@ -136,18 +136,21 @@ test('the pullback stops drifting sideways and the gable maps its three edges to
   assert.ok(right[0]>.6 && right[0]<.8);
 });
 
-test('the understory keeps every established scene marker and rolls the forest on the 49.42 accent',async()=>{
-  const { EXIT_START,UNDERSTORY_END,TURN_HIT,understoryRoll }=await import('../src/understory.js');
+test('all ship chapter cues share the same world and the dramatic events are on the score',async()=>{
+  const { EXIT_START,UNDERSTORY_END,SHIP_CUES }=await import('../src/understory.js');
   const scenes=openingCuts(true,true);
-  assert.deepEqual(scenes.slice(0,-2),openingCuts(true));
-  assert.deepEqual(scenes.slice(-2).map(s=>s.time),[EXIT_START,TURN_HIT]);
-  assert.ok(raw.lanes[0].some(([ms,v])=>ms===TURN_HIT*1000&&v>=140));
-  assert.equal(understoryRoll(48),0);
-  assert.ok(understoryRoll(50.5)>.85);
-  assert.equal(understoryRoll(52),Math.PI);
-  const local=prepareScore({...raw,duration:UNDERSTORY_END});
-  for(const t of [41.76,43,45,48.5,49.42,50.4,51.25,53.72]){
-    const f=renderer.frame(new Map(),local,scenes,t);
+  assert.deepEqual(scenes.slice(0,5),openingCuts(true));
+  assert.deepEqual(scenes.slice(5).map(s=>s.time),[EXIT_START,SHIP_CUES.reveal,SHIP_CUES.pov,SHIP_CUES.chip,SHIP_CUES.rays]);
+  for(const time of [SHIP_CUES.reveal,SHIP_CUES.lift,SHIP_CUES.grip,SHIP_CUES.pov,SHIP_CUES.flyIn,SHIP_CUES.chip,SHIP_CUES.rays]){
+    assert.ok(raw.lanes.some(l=>l.some(([ms,v])=>ms===Math.round(time*1000)&&v>=140)),time);
+  }
+  const score=prepareScore({...raw,duration:UNDERSTORY_END});
+  for(const t of [36.50,36.98,41.76,43,45,46.6,49.42,50.4,53.1,56.16,60.9,62.65,67.55,72.92,73.30,74.4]){
+    const f=renderer.frame(new Map(),score,scenes,t);
     assert.ok(f.some(p=>(p&255)>70),t);
+    paintOpening({t,kick:.5,energy:.5,snap:.3,hat:.2,mid:.5,side:.1},(p,w)=>{
+      assert.ok(p.flat().every(Number.isFinite));
+      assert.ok(Number.isFinite(w));
+    },()=>{},true);
   }
 });

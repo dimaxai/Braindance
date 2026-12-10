@@ -1,3 +1,5 @@
+import { exteriorDeck, exteriorHero, shipInterior, SHIP_CUES, SHIP_END } from './ship-flight.js';
+export { SHIP_CUES };
 const TAU=Math.PI*2;
 const unit=x=>Math.min(1,Math.max(0,x));
 const ease=(t,a,b)=>{
@@ -14,69 +16,7 @@ const cubic=(a,b,c,d,n=27)=>seq(n,u=>{
     v**3*a[1]+3*v*v*u*b[1]+3*v*u*u*c[1]+u**3*d[1]];
 });
 export const EXIT_START=41.76;
-export const UNDERSTORY_END=53.76;
-export const TURN_HIT=49.42;
-
-export function understoryRoll(t){
-  // The downbeat releases a 180° rotation, not a cut; the same projected
-  // trees and the same hero survive the turn.
-  const wind=ease(t,48.26,49.42)*(1-ease(t,49.42,50.06));
-  return Math.PI*ease(t,49.42,51.25)-.110*wind;
-}
-function landscape(m,pen,mask,gain){
-  if(gain<.004)return;
-  const {t}=m;
-  const van=.51+.023*Math.sin((t-44)*.94), hor=.61+.014*Math.sin(t*.58);
-  const at=(x,y,z)=>[van+.48*x/z,hor-.64*(y-1.10)/z];
-  const draw=(pts,w)=>pen(pts.map(p=>at(...p)),w*gain);
-  for(let i=0;i<122;i++){
-    const seed=i*11+45, z=2.40+rand(seed+2)*25.0;
-    const side=i%2===0?-1:1, x=side*(.98+rand(seed)*9.4);
-    const len=.09+.95*rand(seed+10), height=.025+rand(seed+25)*.21;
-    const weight=.16+.36*rand(i+9);
-    draw([[x,0,z],[x+len*.39,height,z+len*.37],[x+len*.91,.014,z+len*.52]],weight);
-    if(i%5===0)draw([[x,0,z],[x+len*.57,-.014,z-.30]],weight*.52);
-  }
-  for(const s of [-1,1])for(let i=0;i<4;i++){
-    const x=(1.03+i*.17)*s;
-    draw(seq(50,u=>{
-      const z=1.48+u*u*33;
-      return [x+.15*Math.sin(z*.43+i)*s,0,z];
-    }),i===0?.45:.17);
-  }
-  const stand=Array.from({length:44},(_,i)=>({i,z:3.52+(rand(i*3+9)**1.2)*29}));
-  stand.sort((a,b)=>b.z-a.z);
-  for(const {i,z} of stand){
-    const s=i%2?-1:1, x=s*(2.9+rand(i+14)*11.3), r=.14+.31*rand(i*13),
-      h=4.8+3.3*rand(i*9+55), lean=.39+.66*rand(i+44);
-    const P=(u,q=0)=>[x+s*lean*u*u+.15*Math.sin(u*6+i)*u+q*r*(1-.82*u),
-      h*u,z+.55*u*u*Math.sin(i+3)];
-    const grey=.31+.40/(1+(z-3.5)*.084);
-    const hull=seq(18,u=>P(u,-1)).concat(seq(18,u=>P(1-u,1)));
-    mask(hull.map(p=>at(...p)),.93*gain);
-    for(let k=0;k<6;k++){
-      const side=-1+k*.4, width=k===0||k===5?.96:.44+.24*rand(i+k);
-      draw(seq(29,u=>P(u,side+.06*Math.sin(u*18+k))),grey*width);
-    }
-    for(let j=0;j<7;j++){
-      const u=.29+j*.094, p=P(u), d=j%2===0?1:-1, len=.44+rand(i+j*19)*1.46;
-      const tail=[p[0]+d*len*.62,p[1]+len*.44,p[2]+len*.13];
-      draw([p,tail,[p[0]+d*len,p[1]+len*.82,p[2]+len*.28]],grey*.86);
-      if(j%2===0)draw([tail,[tail[0]+.21*d,tail[1]+len*.43,tail[2]-.16]],grey*.55);
-    }
-  }
-  const v=ease(t,45.30,46.62), step=Math.sin(t*7.9)*.35, actorZ=5.1+1.23*v;
-  const a=at(-.52+.36*v,0,actorZ);
-  const s=.053*(1-.18*v), P=(x,y)=>[a[0]+x*s,a[1]+y*s];
-  const hood=[[-.15,-1.23],[-.20,-1.43],[-.08,-1.66],[.099,-1.74],[.21,-1.52],[.18,-1.26],[-.15,-1.23]].map(p=>P(...p));
-  const coat=[[-.12,-1.21],[-.34,-1.08],[-.30,-.85],[-.48,-.41],[-.21,-.54],[-.03,-.39],[.25,-.51],[.39,-.40],[.30,-.93],[.23,-1.13],[-.12,-1.21]].map(p=>P(...p));
-  if(v>.01){
-    for(const sig of [-1,1])pen([P(sig*.15,-.52),P(sig*.19,-.30+sig*step*.05),P(sig*.22+sig*step*.30,-.03),P(sig*.33+sig*step*.30,-.018)],gain*v*.96);
-    for(const poly of [hood,coat]){mask(poly,gain*v);pen(poly,gain*v*1.38);}
-    pen([P(-.30,-1.05),P(-.067,-.85),P(-.15,-.57)],gain*v*.62);
-    pen([P(.29,-.99),P(.096,-.87),P(.26,-.53)],gain*v*.63);
-  }
-}
+export const UNDERSTORY_END=SHIP_END;
 
 function capRim(frame,u,k=0){
   const a=u*TAU;
@@ -84,7 +24,7 @@ function capRim(frame,u,k=0){
   return [frame.x+(frame.rx+b+k*.0029)*Math.cos(a),
     frame.y+(frame.ry+k*.002)*Math.sin(a)+.025*Math.cos(a)-.010*Math.sin(a*3)];
 }
-function mushroom(m,pen,mask,F,outline){
+function mushroom(m,pen,mask,F,outline,stemGain,ship){
   const {t}=m;
   const appear=ease(t,42.48,44.38);
   if(!appear)return;
@@ -98,19 +38,19 @@ function mushroom(m,pen,mask,F,outline){
     return [collar[0]+.098*Math.sin(a*3.23)-.036*a+d*w, mix(collar[1],stemTail[1],a)];
   };
   const bounds=seq(41,u=>stem(u,-1)).concat(seq(41,u=>stem(1-u,1)));
-  mask(bounds,.96*appear);pen(bounds,appear*1.18);
+  mask(bounds,.96*appear*stemGain);pen(bounds,appear*1.18*stemGain);
   for(let i=0;i<48;i++){
     const q=(i/47-.5)*1.97;
     const lo=rand(i*17+2)*.34, hi=.77+rand(i*33+7)*.23;
     const ring=seq(22,u=>stem(mix(lo,hi,u),q+.025*Math.sin(u*15+i)));
-    pen(ring,appear*(.19+.45*rand(i+559))*k);
+    pen(ring,appear*(.19+.45*rand(i+559))*k*stemGain);
   }
   for(let i=0;i<14;i++){
     const q=(i+.2)/15, p=stem(.92+.06*rand(i+185),q*2-1), angle=rand(i+193)*Math.PI;
     const length=.05+rand(i+838)*.13;
     pen(cubic(p,[p[0]+length*.31*Math.cos(angle),p[1]+.05],
       [p[0]+length*.67*Math.cos(angle),p[1]+.032],[p[0]+length*Math.cos(angle),p[1]+.085],13),
-      appear*(.29+rand(i+83)*.44));
+      appear*(.29+rand(i+83)*.44)*stemGain);
   }
 
   const crest=[x-.045,y-.322];
@@ -120,7 +60,7 @@ function mushroom(m,pen,mask,F,outline){
   const underside=seq(82,u=>capRim(F,u*.5));
   const body=roof.concat(underside);
   mask(body,.98*appear);
-  pen(roof,appear*1.22);
+  pen(roof,appear*(1.22+.22*ship));
 
   for(let j=0;j<12;j++){
     const p=(j+1)/13;
@@ -144,8 +84,8 @@ function mushroom(m,pen,mask,F,outline){
       Y+.006*Math.sin(j/21*Math.PI)*Math.cos(i*1.12+j*.29)]);
     const n=Math.max(2,Math.round(contour.length*(.08+.92*spread)));
     const shadow=side>=0?1:.49;
-    pen(contour.slice(0,n),appear*shadow*(.23+.46*r)*(.82+m.mid*.31));
-    if(i%5===0)pen(contour.slice(0,n).map(([x,y],j)=>[x+.004*Math.sin(j/20*Math.PI),y+.008]),appear*shadow*.28);
+    pen(contour.slice(0,n),appear*shadow*(.23+.46*r)*(.82+m.mid*.31)*(1-ship*.55));
+    if(i%5===0)pen(contour.slice(0,n).map(([x,y],j)=>[x+.004*Math.sin(j/20*Math.PI),y+.008]),appear*shadow*.28*(1-ship*.55));
   }
   const seal=ease(t,44.28,46.36);
   for(let i=0;i<9;i++){
@@ -156,24 +96,34 @@ function mushroom(m,pen,mask,F,outline){
     }),appear*seal*(.18+.28*rand(i+31)));
   }
   for(let i=0;i<8;i++)pen(seq(94,u=>capRim(F,u,(i-3.5)*.31)),appear*outline*(i===3?.92:.30+.23*rand(i+74)));
+  return stem;
 }
 
 export function paintUnderstory(m,stroke,mask,drawTunnel){
   const {t}=m, settle=ease(t,EXIT_START,45.13), shift=ease(t,43.82,46.45);
-  const tilt=understoryRoll(t);
+  const view=ease(t,54.62,56.40);
+  if(view===1)return shipInterior(m,stroke,mask,1);
+  const ship=ease(t,49.42,50.60);
+  const enter=ease(t,54.62,56.16);
+  const tilt=ship*(.048*Math.sin(t*.92)+.017*m.kick);
   const F={t,x:.50+.032*Math.sin((t-44.10)*.94)*shift,
-    y:mix(.465,.393,shift)+.018*Math.sin((t-45)*.78)*shift,
+    y:mix(.465,.393,shift)+.018*Math.sin((t-45)*.78)*shift-.117*ship+.18*enter,
     rx:.421+.021*Math.sin((t-44)*.71)+.008*m.kick,
     ry:.127+.018*Math.sin((t-45)*.74)};
   const glide=ease(t,44.6,48.55)-ease(t,49.12,51.25);
-  const scale=1+.088*glide-.12*Math.sin(Math.min(Math.PI,Math.max(0,tilt)))**2;
+  const scale=1+.088*glide+enter*.48;
   const C=Math.cos(tilt)*scale,S=Math.sin(tilt)*scale;
   const world=([x,y])=>[.5+C*(x-.5)-.75*S*(y-.5),.5+C*(y-.5)+(4/3)*S*(x-.5)];
-  const pen=(p,w)=>stroke(p.map(world),w);
-  const cut=(p,w)=>mask(p.map(world),w);
-  const forest=ease(t,42.98,45.52);
-  landscape(m,pen,cut,forest);
-  mushroom(m,pen,cut,F,settle);
+  const pen=(p,w)=>stroke(p.map(world),w*(1-view));
+  const cut=(p,w)=>mask(p.map(world),w*(1-view));
+  const ground=ease(t,43.72,45.3)*(1-ship*.67);
+  for(let i=0;i<41&&ground>0;i++){
+    const q=rand(i*17+1), x=rand(i*23+14), y=.79+q*.204;
+    pen([[x-.04*q,y],[x,y-.006],[x+.014+.062*q,y+.013*rand(i+6)]],ground*(.12+.30*q));
+  }
+  const stem=mushroom(m,pen,cut,F,settle,1-.75*ease(t,45.30,47.12)-.25*ship,ship);
+  const hatch=exteriorDeck(m,pen,F,ship);
+  if(stem)exteriorHero(m,pen,cut,F,stem,hatch);
   if(settle<1)drawTunnel((line,w)=>{
     if(!settle){stroke(line,w);return;}
     const reshape=settle*.985;
@@ -185,6 +135,7 @@ export function paintUnderstory(m,stroke,mask,drawTunnel){
       return [mix(p[0],rim[0],reshape),mix(p[1],rim[1],reshape)];
     }),w*(1-settle)**1.1*(1+.56*settle));
   });
+  if(view>0)shipInterior(m,stroke,mask,view);
   const drift=ease(t,43.00,46.02);
   for(let i=0;i<85&&drift>0;i++){
     const q=frac(rand(i+38)+t*(.077+.11*rand(i+14)));

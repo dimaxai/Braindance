@@ -1,4 +1,4 @@
-import { paintUnderstory, EXIT_START, UNDERSTORY_END, TURN_HIT } from './understory.js';
+import { paintUnderstory, EXIT_START, UNDERSTORY_END, SHIP_CUES } from './understory.js';
 export { UNDERSTORY_END };
 import { eye } from './semantic.js';
 import { eye as pagesEye } from './pages-eye.js';
@@ -23,13 +23,16 @@ export const openingTitles = {
   'opening-eye':'Глаз',
   'opening-pupil':'Сквозь зрачок',
   'opening-cap':'Под шляпкой',
-  'opening-flip':'Лес переворачивается',
+  'opening-ship':'Тарелка',
+  'opening-pov':'На борту',
+  'opening-chip':'Чип',
+  'opening-rays':'Лучи',
 };
 export const openingIds = new Set(Object.keys(openingTitles));
 export function openingCuts(withEye=false, withUnderstory=false) {
   const cues=[[0,'opening'],[ENTER,'opening-land'],[FALL,'opening-fall']];
   if(withEye||withUnderstory)cues.push([29.26,'opening-eye'],[36.94,'opening-pupil']);
-  if(withUnderstory)cues.push([EXIT_START,'opening-cap'],[TURN_HIT,'opening-flip']);
+  if(withUnderstory)cues.push([EXIT_START,'opening-cap'],[SHIP_CUES.reveal,'opening-ship'],[SHIP_CUES.pov,'opening-pov'],[SHIP_CUES.chip,'opening-chip'],[SHIP_CUES.rays,'opening-rays']);
   return cues.map(([time,id])=>({time,id,zoom:1,x:.5,y:.5}));
 }
 
@@ -952,7 +955,19 @@ function ovalEye(m,c,stroke){
       }
     }
   }
-  // Same center, gain, radius, depth and timing as the accepted tunnel.
+  // Seed the actual tunnel with rings visible inside the pupil before the
+  // camera crosses it. They disappear only as the established tunnel is lit.
+  const inside=ramp(t,36.16,36.46)*(1-ramp(t,37.14,37.46));
+  if(inside>0){
+    const pupil=pose.map([pose.ix,pose.iy]), span=Math.min(.71,.086*Math.exp(pose.spin*2.69));
+    const time=(t-36.16)*.65;
+    for(let i=0;i<15;i++){
+      const u=frac(i/15-time), r=span*(.12+.87*u*u);
+      const ox=.016*u*Math.sin(t*2.41+i*.067), oy=.011*u*Math.cos(t*2.62);
+      stroke(seq(75,q=>[pupil[0]+r*Math.cos(TAU*q)+ox,pupil[1]+r*4/3*Math.sin(TAU*q)+oy]),
+        inside*Math.sin(u*Math.PI)**.88*(.60+.22*m.kick));
+    }
+  }
   ringTunnel(m,stroke,pose);
 }
 
