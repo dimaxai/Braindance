@@ -47,6 +47,8 @@ BD_COMPACT=1 BD_WIDTH=768 BD_RATE=430k BD_BUFFER=860k BD_AUDIO=112k node scripts
 BD_COMPACT=1 node scripts/render-film.mjs opening-30s.mp4 --opening
 ```
 
+For the portable two-pass export with extra bitrate around the eye and the drops: `bash scripts/export-chat.sh`.
+
 ## Run
 Open index.html through a static HTTP server (`python -m http.server 8000`) or use `npm install` and `npm run dev`.
 

@@ -83,7 +83,7 @@ const ff = spawn(
     '-threads',
     '3',
     '-crf',
-    process.env.BD_COMPACT ? '25' : '20',
+    process.env.BD_CRF || (process.env.BD_COMPACT ? '25' : '20'),
     '-maxrate',
     process.env.BD_RATE || (process.env.BD_COMPACT ? '1550k' : '5500k'),
     '-bufsize',
