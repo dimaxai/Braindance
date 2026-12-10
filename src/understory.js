@@ -65,7 +65,7 @@ function mushroom(m,pen,mask,F,outline,stemGain,ship){
   for(let j=0;j<12;j++){
     const p=(j+1)/13;
     pen(roof.map(([X,Y],i)=>[mix(X,mix(L[0],R[0],i/(roof.length-1)),p*.12),
-      mix(Y,y-.052,p*.89)+.009*Math.sin(i*.14+j*.73)*p]),appear*(.20+.34*rand(j+79)));
+      mix(Y,y-.052,p*.89)+.009*Math.sin(i*.14+j*.73)*p]),appear*(.20+.34*rand(j+79))*(1-ship*.50));
   }
   for(let j=0;j<144;j++){
     const u=rand(j*19+15), p=roof[Math.min(roof.length-1,Math.floor(u*roof.length))];
@@ -83,7 +83,7 @@ function mushroom(m,pen,mask,F,outline,stemGain,ship){
     const contour=cubic(p,q,b,end,22).map(([X,Y],j)=>[X+.008*Math.sin(j/21*Math.PI)*Math.sin(i*3.13+j*.22),
       Y+.006*Math.sin(j/21*Math.PI)*Math.cos(i*1.12+j*.29)]);
     const n=Math.max(2,Math.round(contour.length*(.08+.92*spread)));
-    const shadow=side>=0?1:.49;
+    const shadow=side>=0?1-.15*ship:.49-.29*ship;
     pen(contour.slice(0,n),appear*shadow*(.23+.46*r)*(.82+m.mid*.31)*(1-ship*.55));
     if(i%5===0)pen(contour.slice(0,n).map(([x,y],j)=>[x+.004*Math.sin(j/20*Math.PI),y+.008]),appear*shadow*.28*(1-ship*.55));
   }
@@ -95,13 +95,14 @@ function mushroom(m,pen,mask,F,outline,stemGain,ship){
       return [collar[0]+(r+wr)*Math.cos(a),collar[1]+(r*.23+.004*i/9)*Math.sin(a)];
     }),appear*seal*(.18+.28*rand(i+31)));
   }
-  for(let i=0;i<8;i++)pen(seq(94,u=>capRim(F,u,(i-3.5)*.31)),appear*outline*(i===3?.92:.30+.23*rand(i+74)));
+  for(let i=0;i<8;i++)pen(seq(94,u=>capRim(F,u,(i-3.5)*.31)),appear*outline*(i===3?.92:.30+.23*rand(i+74))*(1-ship*.45));
+  if(ship>0)pen(seq(76,u=>capRim(F,u*.52)),appear*ship*1.62);
   return stem;
 }
 
 export function paintUnderstory(m,stroke,mask,drawTunnel){
   const {t}=m, settle=ease(t,EXIT_START,45.13), shift=ease(t,43.82,46.45);
-  const view=ease(t,54.62,56.40);
+  const view=ease(t,55.05,56.40);
   if(view===1)return shipInterior(m,stroke,mask,1);
   const ship=ease(t,49.42,50.60);
   const enter=ease(t,54.62,56.16);
@@ -111,9 +112,11 @@ export function paintUnderstory(m,stroke,mask,drawTunnel){
     rx:.421+.021*Math.sin((t-44)*.71)+.008*m.kick,
     ry:.127+.018*Math.sin((t-45)*.74)};
   const glide=ease(t,44.6,48.55)-ease(t,49.12,51.25);
-  const scale=1+.088*glide+enter*.48;
+  const scale=1+.088*glide+enter*1.79;
   const C=Math.cos(tilt)*scale,S=Math.sin(tilt)*scale;
-  const world=([x,y])=>[.5+C*(x-.5)-.75*S*(y-.5),.5+C*(y-.5)+(4/3)*S*(x-.5)];
+  const track=ease(t,54.22,55.94);
+  const px=mix(.50,F.x+.061,track),py=mix(.50,F.y+.049,track),oy=mix(.50,.325,track);
+  const world=([x,y])=>[.5+C*(x-px)-.75*S*(y-py),oy+C*(y-py)+(4/3)*S*(x-px)];
   const pen=(p,w)=>stroke(p.map(world),w*(1-view));
   const cut=(p,w)=>mask(p.map(world),w*(1-view));
   const ground=ease(t,43.72,45.3)*(1-ship*.67);
@@ -135,7 +138,15 @@ export function paintUnderstory(m,stroke,mask,drawTunnel){
       return [mix(p[0],rim[0],reshape),mix(p[1],rim[1],reshape)];
     }),w*(1-settle)**1.1*(1+.56*settle));
   });
-  if(view>0)shipInterior(m,stroke,mask,view);
+  if(view>0){
+    shipInterior(m,stroke,mask,view);
+    // The projected hatch widens into the operating lamp on the same axis.
+    const blend=ease(t,55.05,56.36), rim=seq(92,u=>{
+      const a=TAU*u, P=world([hatch[0]+.087*Math.cos(a),hatch[1]+.052*Math.sin(a)]);
+      return [mix(P[0],.5+.270*Math.cos(a),blend),mix(P[1],.31+.197*Math.sin(a),blend)];
+    });
+    stroke(rim,.92*Math.sin(Math.PI*view)**.50);
+  }
   const drift=ease(t,43.00,46.02);
   for(let i=0;i<85&&drift>0;i++){
     const q=frac(rand(i+38)+t*(.077+.11*rand(i+14)));

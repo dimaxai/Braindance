@@ -194,3 +194,24 @@ test('the full edit traverses every remaining musical act without an empty stage
     },()=>{},true);
   }
 });
+
+test('director cut uses the same asymmetric chip and keeps first contact at the blade',async()=>{
+  const { FINALE_CUES,FIRST_CONTACT,firstSpark,PALM_CUE }=await import('../src/finale.js');
+  const { badge,imprint,engrave }=await import('../src/film-motifs.js');
+  assert.equal(FIRST_CONTACT,FINALE_CUES.rupture);
+  assert.ok(PALM_CUE<FIRST_CONTACT);
+  assert.deepEqual(badge[0],badge.at(-1));
+  assert.equal(imprint(.5,.4,.1,1.3).length,6);
+  assert.deepEqual(imprint(.5,.4,.1,1.3)[1],[.572,.36360000000000003]);
+  const start=firstSpark(FIRST_CONTACT);
+  assert.ok(start[0]>.05&&start[0]<.46&&start[1]>.40&&start[1]<.90);
+  assert.ok(Math.hypot(...start.map((x,i)=>x-firstSpark(162)[i]))<.01);
+  const a=[];
+  engrave('SHATTER THE SILENCE',(p,w)=>a.push([p,w]),(x,y,z)=>[x,y,z]);
+  assert.ok(a.length>45&&a.some(([p])=>p.some(q=>q[2]!==0)));
+  const c=openingCuts(true,true), b=prepareScore(raw);
+  for(const time of [55.0,55.70,61.92,88.78,90.34,107.2,129.90,149.24,159.08,164.82,233.78,247.8,282.68,287.62]){
+    const f=renderer.frame(new Map(),b,c,time);
+    assert.ok(f.filter(p=>(p&255)>65).length>45,time);
+  }
+});

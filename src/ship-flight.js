@@ -1,3 +1,4 @@
+import { badge, imprint } from './film-motifs.js';
 import { FINALE_START, paintFinale } from './finale.js';
 const TAU=Math.PI*2;
 const unit=x=>Math.max(0,Math.min(1,x));
@@ -46,13 +47,13 @@ function signalCity(t){
   const offset=-.06*ease(t,77.24,79.74)*(1-push);
   const z0=.20*ease(t,76.66,81.94)+1.23*push;
   return {P:([x,y,z])=>{
-    const f=.84/Math.max(.15,.80+z-z0);
+    const f=(.84+.19*ease(t,78.10,81.56))/Math.max(.15,.80+z-z0);
     return [.5+(x-offset)*f,horizon+(height-y)*f];
   }};
 }
 function tower(s,j){
   const z=.52+j*.137+.071*rand(j*7+s), k=rand(j*17+s*29);
-  return {z,x:s*(.17+.115*(j%3)+.067*rand(j+s)),h:.16+k*.54,w:.077+k*.062,
+  return {z,x:s*(.17+.115*(j%3)+.067*rand(j+s)),h:.17+k*.54+(j%8===0?.080:0),w:.079+k*.062+(j%8===0?.035:0),
     d:.145+.041*rand(j+s*31)};
 }
 function towerEdge(B,row){
@@ -91,8 +92,12 @@ function conduit(m,pen,mask,city,ink){
       const sideFace=[[near,0,z],[near,h,z],[near,h,z+d],[near,0,z+d],[near,0,z]];
       mask(sideFace.map(project),opacity*.91);
       mask(frontFace.map(project),opacity*.98);
-      pen(frontFace.map(project),opacity*1.25);
-      pen(sideFace.map(project),opacity*.59);
+      pen(frontFace.map(project),opacity*1.43);
+      pen(sideFace.map(project),opacity*.51);
+      if(j%3===0){
+        pen([[x-r,0,z],[x-r,h*.42,z],[x-r+.016,h*.42,z],[x-r+.016,h,z]].map(project),opacity*.78);
+        pen([[x+r,h*.81,z],[x-r,h*.81,z]].map(project),opacity*.46);
+      }
       if(j%3!==1){
         const crown=[[x-r*.65,h,z+.018],[x-r*.65,h+.072,z+.018],[x+r*.65,h+.072,z+.018],[x+r*.65,h,z+.018]];
         mask(crown.map(project),opacity*.83);pen(crown.map(project),opacity*.92);
@@ -136,7 +141,7 @@ function conduit(m,pen,mask,city,ink){
   const impact=.85*ease(t,85.90,85.98)*(1-ease(t,85.98,86.18));
   for(let j=0;j<9&&gate>0;j++){
     const z=2.0+j*.092, r=.076+j*.019+.009*charge;
-    const diamond=[[0,.38-r,z],[r,.38,z],[0,.38+r,z],[-r,.38,z],[0,.38-r,z]];
+    const diamond=badge.map(([u,v])=>[u*r,.38-v*r,z]);
     pen(diamond.map(P),gate*ink*(.38+.10*j+(.34+m.kick)*charge+impact));
     if(j>0)for(const d of [1,-1]){
       pen([[d*r,.38,z],[d*(r+.023),.38-.12,z+.14],[d*(.077+j*.009),.021,z+.36]].map(P),
@@ -205,7 +210,7 @@ export function exteriorDeck(m,pen,F,ship){
 
 // Articulated character. Every limb has depth and is projected from the
 // current orbit; the opposite shoe and shoulder really foreshorten.
-function human(m,paint,mask,{x,y,k,yaw=0,roll=0,gait=0,reach=0,climb=0,light=1,face=1,thread=0,stem,grips}){
+function human(m,paint,mask,{x,y,k,yaw=0,roll=0,gait=0,reach=0,climb=0,light=1,face=1,thread=0,stem,grips,trace=1,offset=0,watch=0}){
   if(light<.001)return;
   const t=m.t, c=Math.cos(yaw), s=Math.sin(yaw);
   const cr=Math.cos(roll), sr=Math.sin(roll);
@@ -228,17 +233,20 @@ function human(m,paint,mask,{x,y,k,yaw=0,roll=0,gait=0,reach=0,climb=0,light=1,f
     const l=side(-1).concat(side(1).reverse());
     black(l);emit(l,w);emit([A,B,D],w*.45);
   };
-  const a=gait*Math.sin(t*14.35), b=gait*Math.cos(t*14.35);
+  const wrists=[], boots=[];
+  const a=gait*Math.sin(t*14.35+offset), b=gait*Math.cos(t*14.35+offset);
   for(const sign of c>0?[-1,1]:[1,-1]){
     const q=sign*a, close=sign*b, flex=.19*reach+.32*climb;
     limb([sign*.20,-.26,.03],[sign*(.23+flex*.51),.05+q*.17-flex,.06+close*.34],
       [sign*(.25+reach*.11),.40+q*.16-flex,.17+close*.48],.080,.051,.90);
     const heel=[sign*(.25+reach*.11),.40+q*.16-flex,.17+close*.48];
+    boots.push(P([heel[0],heel[1]+.086,heel[2]]));
     emit([heel,[heel[0]+sign*.116,heel[1]+.027,heel[2]-.11],
       [heel[0]+sign*.112,heel[1]+.093,heel[2]-.145],[heel[0]+sign*.012,heel[1]+.073,heel[2]+.086],heel],1.16);
     const A=[sign*.29,-.58,0], B=[sign*(.41+reach*.065),-.31-.46*reach,.05-q*.28];
     const W=[sign*(.34+reach*.11),-.20-.90*reach,-.04-q*.34];
-    limb(A,B,W,.070,.046,1.14);
+    limb(A,B,W,.070,.046,.98);
+    wrists[sign<0?0:1]=P(W);
     if(grips){const pp=P(W), target=grips[sign===-1?0:1];
       paint([pp,[mix(pp[0],target[0],.70)+sign*.013,mix(pp[1],target[1],.72)],target],light*1.15);
       for(let j=0;j<4;j++)paint([[target[0]-.008+j*.004,target[1]-.010],[target[0]-.008+j*.004,target[1]+.012]],light*.84);
@@ -247,38 +255,48 @@ function human(m,paint,mask,{x,y,k,yaw=0,roll=0,gait=0,reach=0,climb=0,light=1,f
   const cape=path([-.27,-.63,.02],[-.34,-.49,.07],[-.33,-.21,.19],[-.51-a*.23,-.047,.30],
     [-.18,-.087,.24],[-.052,.055,.33],[.11,-.065,.27],[.30,-.015,.34],[.39-a*.17,-.190,.21],
     [.28,-.43,.10],[.26,-.64,0],[-.27,-.63,.02]);
-  const top=path([-.26,-.64,0],[-.29,-.76,-.015],[-.20,-.94,.04],[-.046,-1.10,.105],
-    [.108,-1.06,.08],[.25,-.85,.02],[.26,-.72,-.035],[.15,-.65,-.05],[-.26,-.64,0]);
-  for(const pts of [cape,top]){const edge=round(pts);black(edge,.99);emit(edge,1.35);}
-  for(let i=0;i<12;i++){
-    const d=(i/11)-.5;
-    emit(bez([.40*d,-.61,.043],[.55*d,-.40,.11],[.65*d,-.20,.26],[.76*d-a*.14,.018-.12*rand(i),.31],19),
-      .28+.31*rand(i+69));
+  const top=path([-.26,-.64,0],[-.33,-.77,-.015],[-.23,-.99,.04],[-.071,-1.18,.105],
+    [.097,-1.08,.08],[.26,-.88,.02],[.29,-.72,-.035],[.16,-.65,-.05],[-.26,-.64,0]);
+  for(const pts of [cape,top]){const edge=round(pts);black(edge,.99);emit(edge,1.55);}
+  const fold=bez([-.312,-.509,.045],[-.358,-.37,.095],[-.373,-.201,.21],[-.481-a*.15,-.057,.30],21);
+  emit(fold,.78);
+  if(trace>0){
+    for(let i=0;i<3;i++){
+      const d=i*.039;
+      emit([[-.320-d*.095,-.49+d,.038+d*.21],[-.376-d*.11,-.475+d,.071+d*.28]],1.73*trace);
+    }
   }
-  for(let i=0;i<17;i++){
-    const q=i/17,r=.20+q*.17, f=(i%2===0?-1:1);
-    emit(bez([f*(.078+.14*q),-.59+q*.26,.08],[f*r,-.50+q*.31,.11],
-      [f*(r+.033),-.40+q*.23,.19],[f*(r+.061)-a*.07,-.36+q*.17,.25],12),
-      (.19+.41*rand(i+40))*(1-thread*.70));
+  for(let i=0;i<5;i++){
+    const d=(i/4)-.5;
+    emit(bez([.40*d,-.61,.043],[.55*d,-.40,.11],[.65*d,-.20,.26],[.76*d-a*.14,.018-.12*rand(i),.31],19),
+      .23+.24*rand(i+69));
   }
   for(let i=0;i<7;i++){
-    const u=i/7;
+    const q=i/7,r=.20+q*.17, f=(i%2===0?-1:1);
+    emit(bez([f*(.078+.14*q),-.59+q*.26,.08],[f*r,-.50+q*.31,.11],
+      [f*(r+.033),-.40+q*.23,.19],[f*(r+.061)-a*.07,-.36+q*.17,.25],12),
+      (.13+.32*rand(i+40))*(1-thread*.70));
+  }
+  for(let i=0;i<4;i++){
+    const u=i/4;
     emit(bez([-.20+.34*u,-.67,-.05],[-.19+.38*u,-.77,.013],
-      [-.17+.37*u,-.91,.079],[-.066+.16*u,-1.052,.101],12),.44+.27*u);
+      [-.17+.37*u,-.91,.079],[-.066+.16*u,-1.052,.101],12),.34+.31*u);
   }
   const pupils=[];
   if(c>.12&&face){
-    const dark=path([-.22,-.74,-.11],[-.178,-.90,-.10],[-.045,-.955,-.14],
-      [.153,-.924,-.12],[.209,-.837,-.106],[.152,-.72,-.102],[-.22,-.74,-.11]);
-    black(round(dark),1);emit(round(dark),1.02);
+    const dark=path([-.245,-.75,-.10],[-.202,-.89,-.113],[-.059,-.98,-.151],
+      [.124,-.94,-.142],[.222,-.853,-.112],[.177,-.715,-.101],[-.245,-.75,-.10]);
+    black(round(dark),1);emit(round(dark),.73);
     for(const sig of [-1,1]){
-      const eyes=[sig*.091,-.845,-.144];pupils.push(P(eyes));
-      emit(bez([eyes[0]-.065,-.839,-.137],[eyes[0]-.034,-.862,-.142],
-        [eyes[0]+.033,-.857,-.142],[eyes[0]+.053,-.826,-.137],15),.79+.90*ease(t,71.94,72.92));
+      const eyes=[sig*.091+watch*.038,-.846,-.157];pupils.push(P(eyes));
+      emit([[eyes[0]-.055,-.857,-.146],[eyes[0]-.016,-.840,-.155],[eyes[0]+.019,-.842,-.159],
+        [eyes[0]+.047,-.856,-.148]],.71+.97*ease(t,71.94,72.92));
+      const latch=ease(t,70.84,71.94)*(1-ease(t,72.92,73.30));
+      if(latch>0)paint(imprint(...P(eyes),k*.027,1.18),light*latch*1.42);
     }
     emit([[.015,-.835,-.151],[.025,-.785,-.171],[-.017,-.775,-.137]],.55);
   }
-  return {P,pupils};
+  return {P,pupils,wrists,boots};
 }
 
 export function exteriorHero(m,pen,mask,F,stem,hatch){
@@ -288,15 +306,31 @@ export function exteriorHero(m,pen,mask,F,stem,hatch){
   const hang=.024*Math.sin(t*10.4)*lift*(1-load);
   const x=mix(F.x+.10,(F.x-.16+.319*ease(t,47.02,49.40)),run);
   const y=mix(.76,.884,run);
-  const targetY=hatch[1]+.246-.52*load;
+  const targetY=hatch[1]+.246-.375*load;
   const yaw=mix(.58,-.12,run)+TAU*ease(t,50.34,53.10);
   const k=mix(.092,.176,run)*(1-.23*lift)*(1-.26*load);
   const clench=[[-.062,-.026],[.067,-.024]].map(([u,v])=>[hatch[0]+u,hatch[1]+v]);
+  const throat=ease(t,53.42,54.29);
+  const lip=([x,y])=>y-(hatch[1]+.018-.049*Math.exp(-(((x-hatch[0])/.108)**2))-.35*(1-throat));
+  const traceVisible=(p,w)=>{
+    if(!throat)return pen(p,w);
+    let path=[p[0]];
+    for(let i=1;i<p.length;i++){
+      const A=p[i-1], B=p[i], a=lip(A), b=lip(B);
+      if(a>=0&&b>=0){path.push(B);continue;}
+      if(a<0&&b<0){path=[B];continue;}
+      const q=A.map((x,j)=>mix(x,B[j],a/(a-b)));
+      if(a>=0){path.push(q);if(path.length>1)pen(path,w);path=[B];}
+      else path=[q,B];
+    }
+    if(path.length>1&&lip(p.at(-1))>=0)pen(path,w);
+  };
   if(fade>.005&&form>.001)
-    human(m,pen,mask,{x:mix(x,hatch[0],lift)+hang*(1-grip),y:mix(y,targetY,lift)+hang*.5,
+    human(m,traceVisible,(p,a)=>mask(p,a*(1-throat)),{x:mix(x,hatch[0],lift)+hang*(1-grip),y:mix(y,targetY,lift)+hang*.5,
       k,yaw,roll:(Math.sin(yaw)*.35+.08*Math.sin(t*2.7))*air*(1-grip),
       gait:run*(1-lift),reach,climb:load,light:form*fade,thread:1-form,stem,
       grips:grip>.996?clench:null});
+  if(throat>0&&t<56.2)pen(ellipse(hatch[0],hatch[1]-.010,.085-.022*ease(t,54.60,55.70),.045,70),throat*1.48);
 }
 
 function xenoface(m,pen,mask,s,light){
@@ -304,7 +338,7 @@ function xenoface(m,pen,mask,s,light){
   const t=m.t, u=ease(t,s<0?56.34:56.86,s<0?57.48:58.56);
   const x=.50+s*mix(.39,.237,u)+s*.018*Math.sin((t-56)*2.1),
     y=mix(.25,.36,u)+.025*Math.cos(t*1.85+s);
-  const R=.197+.029*u, H=.30+.03*u, neck=.06+s*.014;
+  const R=(s<0?.195:.168)+.029*u, H=(s<0?.30:.319)+.03*u, neck=.06+s*.048;
   const point=([a,b])=>[x+s*a*R,y+b*H];
   const draw=(p,w)=>pen(p.map(point),w*light*u);
   const outline=bez([-.74,.03],[-1.28,-.85],[-.64,-1.08],[.03,-.99],34)
@@ -312,13 +346,13 @@ function xenoface(m,pen,mask,s,light){
       bez([.78,.09],[.56,.64],[.19,.96],[neck,.93],24).slice(1),
       bez([neck,.93],[-.23,.90],[-.66,.53],[-.74,.03],25).slice(1));
   mask(outline.map(point),.98*light*u);draw(outline,1.28);
-  for(let i=0;i<17;i++){
-    const r=i/17;
+  for(let i=0;i<9;i++){
+    const r=i/9;
     draw(bez([-.73+.10*r,-.23],[-.79+.24*r,-.77],[-.12+.20*r,-.94],[.56+.21*r,-.70],21),
       .23+.49*rand(i+6));
   }
   for(const v of [-1,1]){
-    const cx=v*.40, cy=-.08, drawEye=(p,w)=>draw(p.map(([a,b])=>[cx+a,cy+b+v*a*.33]),w);
+    const cx=v*(s<0?.40:.33), cy=-.08+(s>0?v*.07:0), drawEye=(p,w)=>draw(p.map(([a,b])=>[cx+a*(s<0?1:.83),cy+b*(s<0?1:1.21)+v*a*.33]),w);
     const rim=bez([-.322,.02],[-.17,-.34],[.14,-.33],[.31,-.016],26)
       .concat(bez([.31,-.016],[.11,.34],[-.14,.20],[-.322,.02],26).slice(1));
     drawEye(rim,1.31);
@@ -380,10 +414,10 @@ function chipArm(m,pen,mask,person,visible){
   for(const s of [-1,1])pen([[tool[0]+.037,tool[1]+s*.036],[tool[0]-.023,tool[1]+s*.026],[tool[0]-.039,tool[1]+s*.014]],visible*.97);
   const dock=ease(t,66.94,67.34);
   const x=mix(tool[0]-.041,p[0],dock), y=mix(tool[1],p[1],dock);
-  const r=.024*(1+.07*m.kick);
-  const chip=[[x-r,y-r*.87],[x+r,y-r*.87],[x+r*.86,y+r*.87],[x-r*.96,y+r*.87],[x-r,y-r*.87]];
+  const r=.032*(1+.07*m.kick);
+  const chip=imprint(x,y,r,1.10);
   mask(chip,visible*.99);pen(chip,visible*1.78);
-  pen([[x-r*.45,y],[x,y-r*.39],[x+r*.52,y],[x,y+r*.47],[x-r*.45,y]],visible*1.04);
+  pen(imprint(x,y,r*.54,1.1),visible*1.10);
   for(let i=0;i<9;i++){
     const n=(i-4)/4;
     pen([[x+r*n,y-r*.87],[x+r*n,y-r*1.32]],visible*.76);
@@ -405,18 +439,19 @@ function rays(m,pen,person){
   const pass=ease(m.t,78.86,82.62);
   for(const [i,p] of person.pupils.entries()){
     const s=i===0?-1:1;
-    for(let j=0;j<31;j++){
-      const d=(j-15)/15, run=L*(.77+.22*rand(i*19+j));
+    for(let j=0;j<19;j++){
+      const d=(j-9)/9, run=L*(.77+.22*rand(i*19+j));
       const q=seq(25,u=>[p[0]+s*u*run*(.12+.43*flare)+d*u*.085,p[1]+u*(d*.20-.68)*run+
         Math.sin(u*19+j)*u*.009*(1+m.hat)]);
       const W=v*(.55+.90*(1-Math.abs(d)))*(1-.22*Math.min(1,age));
       if(!city){pen(q,W);continue;}
       // Preserve every line's endpoint velocity at the start of the bend.
-      const B=tower(s,Math.floor(j/4));
-      const edge=stretched(towerEdge(B,j%8));
+      const lead=j===9||j===8;
+      const B=tower(s,Math.floor(j/3));
+      const edge=lead?seq(25,u=>[s*(j===9?.053:.071),.013,mix(-.29,3.8,u)]):stretched(towerEdge(B,j%8));
       const Y=edge.map(city.P);
       pen(q.map(([x,y],k)=>[mix(x,Y[k][0],morph),mix(y,Y[k][1],morph)]),
-        mix(W,.32+(j%4===0?.37:0),morph)*(1-pass));
+        mix(W*(lead?1.38:.72),lead?1.43:.41,morph)*(lead?(1-ease(m.t,78.4,79.7)):(1-pass)*(1-.32*morph)));
     }
     for(let j=0;j<16;j++){
       const a=TAU*rand(j+i*47), r=frac(age*.84+rand(j+18))*.30;
@@ -430,12 +465,18 @@ function shipInteriorBase(m,pen,mask,blend){
   const t=m.t;
   const orbit=ease(t,61.52,65.40), show=ease(t,61.94,63.48), turn=ease(t,67.72,70.54);
   const dive=ease(t,61.18,62.32);
-  const zoom=1+3.72*dive, px=.50+.021*dive,py=.64-.12*dive;
+  const zoom=1+1.86*dive, px=.50+.058*dive,py=.53-.05*dive;
   const forward=(P)=>P.map(([x,y])=>[.5+(x-px)*zoom,.5+(y-py)*zoom]);
   const vis=blend*(1-ease(t,61.88,62.96));
   room(m,(p,w)=>pen(forward(p),w),(p,w)=>mask(forward(p),w),vis);
-  const hit=ease(t,61.94,62.32)*(1-ease(t,62.55,63.48));
-  for(let i=0;i<33&&hit>0;i++){
+  const hit=ease(t,61.80,62.32)*(1-ease(t,62.45,63.38));
+  if(hit>0){
+    const Q=forward(ellipse(.50,.37,.31,.14));
+    const V=ellipse(.50+.009*Math.sin(t*2),.55,.37,.181);
+    const migrate=ease(t,61.88,62.64);
+    pen(Q.map(([x,y],j)=>[mix(x,V[j][0],migrate),mix(y,V[j][1],migrate)]),hit*blend*1.02);
+  }
+  for(let i=0;i<13&&hit>0;i++){
     const u=frac(rand(i*13+2)+dive*.70), a=TAU*rand(i*3+9);
     const r=.063+u*u*.62, len=.055+.21*rand(i+329);
     pen([[.5+r*Math.cos(a),.505+r*.88*Math.sin(a)],
@@ -473,7 +514,7 @@ export function shipInterior(m,pen,mask,blend){
       draw:(s,d)=>shipInteriorBase(m,s,d,blend),
       face:j=>{
         const z=2.0+j*.092,r=.076+j*.019+.009*charge;
-        return [[0,.38-r,z],[r,.38,z],[0,.38+r,z],[-r,.38,z],[0,.38-r,z]].map(P);
+        return badge.map(([u,v])=>[u*r,.38-v*r,z]).map(P);
       },
     };
   });

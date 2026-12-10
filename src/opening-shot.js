@@ -657,7 +657,7 @@ function smallRunner(m,c,stroke,mask,roof=false){
   const up=.065*Math.abs(w);
   const X=(u,y,o=0)=>[x+u,y+up,z+o];
   const draw=(pts,g)=>worldStroke(pts.map(p=>X(...p)),c,stroke,g*visible);
-  const hood=[[-.135,1.58],[-.166,1.71],[-.085,1.91],[.012,1.95],[.144,1.81],[.167,1.65],[.070,1.58],[-.135,1.58]];
+  const hood=[[-.153,1.58],[-.196,1.75],[-.093,1.94],[-.026,2.035],[.121,1.94],[.195,1.74],[.128,1.58],[-.153,1.58]];
   const shirt=[[-.135,1.55],[-.265,1.49],[-.243,1.24],[-.27-v*.05,.92],[-.44-v*.13,.68,-.28],[-.15,.78,-.31],[.018,.70,-.34],[.24+v*.08,.84,-.32],[.36+v*.085,.74,-.31],[.24,1.13],[.225,1.47],[.13,1.58],[-.135,1.55]];
   for(const dir of [-1,1]){
     const pace=v*dir, heel=Math.max(0,pace)*.32;
@@ -672,7 +672,8 @@ function smallRunner(m,c,stroke,mask,roof=false){
   }
   draw([shirt[1],[-.02,1.37,-.08],shirt[6]],.53);
   draw([shirt[9],[.051,1.11,-.16],shirt[5]],.52);
-  draw([hood[0],[.005,1.66,-.08],hood[5]],.68);
+  draw([hood[0],[.005,1.66,-.08],hood[5]],.60);
+  for(let n=0;n<3;n++)draw([[-.238,1.36-n*.086,-.10],[-.315,1.32-n*.086,-.13]],1.33);
 }
 
 function eyeTime(t){
@@ -875,7 +876,7 @@ function continuousForest(m,stroke,mask,withEye){
   forestRamp(t,c,plot,occlude,m,true,withEye?1-smoother(t,27.14,28.68):1);
   smallRunner(m,c,plot,occlude,m,true);
   inkDust(t,c,(p,w)=>plot(p,w*ramp(t,11.57,13.46)*.83),m);
-  if(withEye)ovalEye(m,c,stroke);
+  if(withEye)ovalEye(m,c,stroke,mask);
 }
 
 const cross2=([x,y],[a,b])=>x*b-y*a;
@@ -905,7 +906,7 @@ export function triangularRay(vertices,theta) {
   return nearest===Infinity?p:[p[0]+nearest*d[0],p[1]+nearest*d[1]];
 }
 
-function ovalEye(m,c,stroke){
+function ovalEye(m,c,stroke,mask=()=>{}){
   const t=m.t;
   if(t<26.62)return;
   const transfer=smoother(t,27.62,30.32), light=ramp(t,26.62,27.76);
@@ -934,6 +935,11 @@ function ovalEye(m,c,stroke){
     const shape=part==='iris'?4/3:1.13;
     return [pose.cx+co*a-si*b+dx,pose.cy+(si*a+co*b+dy)*shape];
   };
+  if(transfer>0&&transfer<1){
+    const R=roofTriangle(.49,c);
+    const lid=seq(120,u=>{const a=degree(u);return lp(triangularRay(R,a),[pose.cx+.449*Math.cos(a),pose.cy+.272*Math.sin(a)],transfer);});
+    mask(lid,smoother(t,27.92,29.88)*.99);
+  }
   if(pass>.001){
     const border=lines.length-24;
     for(let i=0;i<lines.length;i++){
@@ -965,7 +971,7 @@ function ovalEye(m,c,stroke){
       const u=frac(i/15-time), r=span*(.12+.87*u*u);
       const ox=.016*u*Math.sin(t*2.41+i*.067), oy=.011*u*Math.cos(t*2.62);
       stroke(seq(75,q=>[pupil[0]+r*Math.cos(TAU*q)+ox,pupil[1]+r*4/3*Math.sin(TAU*q)+oy]),
-        inside*Math.sin(u*Math.PI)**.88*(.60+.22*m.kick));
+        inside*Math.sin(u*Math.PI)**.88*(.76+.18*m.kick));
     }
   }
   ringTunnel(m,stroke,pose);

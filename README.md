@@ -38,7 +38,7 @@ The 30-second forest study keeps one trail and one camera through 0:12. At 0:24
 the camera pulls back as roots stay put and paired trunks meet along a ridge.
 The 42-second study unfolds the gable into the eye from the Pages build (eb06d5e), then continues into the existing circular tunnel.
 The 86-second story preview goes from the pupil rings into a giant mushroom, then unfolds the cap into a ship. The hero forms out of the stem, is lifted aboard, and the exam-to-implant sequence leads to the eye beams at 1:13. The beams fold into a wireframe city, where the camera rides the street rails toward a chip-shaped relay at 1:26.
-The last act keeps the eye-to-city preview intact. The relay leads into a memory archive; the saw splits the projected world, and the fragments become a moth, a valley and a living trail. The full edit uses the whole supplied recording. The older 30-, 42- and 86-second render modes remain available.
+The director's cut locks the first 12 seconds and uses the Pages eye and circular tunnel. From the hatch onward, the clipped-corner chip links the POV, city, engraved title and archive. The hero recognises the captive, triggers the rupture and leaves a new trail. The full edit uses the whole supplied recording. Short render flags remain available for the same timeline.
 
 ```sh
 BD_COMPACT=1 BD_RATE=760k BD_BUFFER=940k node scripts/render-film.mjs opening-eye.mp4 --forest-eye
